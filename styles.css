@@ -924,11 +924,22 @@ textarea:focus {
 
 /* 데스크톱: 왼쪽 회의방 목록 + 오른쪽 대화 */
 @media (min-width: 900px) {
+  /* 화면 높이에 맞춰 두고, 넘치는 부분은 각 영역이 안쪽에서 스크롤한다 */
+  .dashboard {
+    height: 100dvh;
+  }
+
+  #tab-direct {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   #tab-room {
     display: grid;
     grid-template-columns: 272px minmax(0, 1fr);
     gap: 12px;
     align-items: stretch;
+    min-height: 0;
   }
 
   .rooms-panel {
@@ -939,6 +950,10 @@ textarea:focus {
 
   .chat-feed {
     min-height: 200px;
+  }
+
+  .room-main {
+    min-height: 0;
   }
 }
 
