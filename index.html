@@ -45,16 +45,16 @@
       </header>
 
       <nav class="tabs" role="tablist">
-        <button id="tab-btn-direct" class="tab-btn active" type="button" data-tab="direct">
+        <button id="tab-btn-direct" class="tab-btn" type="button" data-tab="direct">
           📋 비서실 지시
         </button>
-        <button id="tab-btn-room" class="tab-btn" type="button" data-tab="room">
+        <button id="tab-btn-room" class="tab-btn active" type="button" data-tab="room">
           💬 에이전트 채팅방
         </button>
       </nav>
 
       <!-- Tab 1: 비서실 지시 -->
-      <main id="tab-direct" class="tab-panel active">
+      <main id="tab-direct" class="tab-panel" hidden>
         <form id="direct-form" class="composer-card">
           <div class="target-row">
             <span class="field-label">받는 비서</span>
@@ -91,7 +91,7 @@
       </main>
 
       <!-- Tab 2: 에이전트 채팅방 -->
-      <main id="tab-room" class="tab-panel" hidden>
+      <main id="tab-room" class="tab-panel active">
         <!-- 모바일: 회의방 목록 열기 + 현재 방 제목 -->
         <div class="room-mobile-bar">
           <button
