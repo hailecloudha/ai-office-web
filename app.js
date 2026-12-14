@@ -398,6 +398,7 @@
   function cleanReplyText(text) {
     return (text || "")
       .replace(/^\[[^\]]*\d+\/\d+\]\s*/u, "")
+      .replace(/[*_`#]+/gu, "")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -430,6 +431,30 @@
     return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trim()}…`;
   }
 
+  // 실행안으로 보기 좋은 문장을 고른다 (실행 동사·적당한 길이에 가중치)
+  function scoreSentence(sentence) {
+    let score = 0;
+    if (ACTION_HINTS.some((h) => sentence.includes(h))) score += 2;
+    if (sentence.length >= 30 && sentence.length <= 200) score += 2;
+    else if (sentence.length < 18) score -= 2;
+    if (sentence.length < 30 && /(입니다|했습니다|합니다)\.?$/u.test(sentence)) score -= 1;
+    if (sentence.startsWith("[") || sentence.startsWith("(")) score -= 1;
+    return score;
+  }
+
+  function pickTaskSentence(sentences) {
+    let best = sentences[0] || "";
+    let bestScore = -Infinity;
+    sentences.forEach((sentence, index) => {
+      const score = scoreSentence(sentence) - index * 0.001;
+      if (score > bestScore) {
+        bestScore = score;
+        best = sentence;
+      }
+    });
+    return best;
+  }
+
   // 답변 원문에서 핵심 결론 1~2문장과 발언자별 실행안을 추려낸다 (규칙 기반)
   function buildMeetingSummary(room) {
     const done = room.items.filter(
@@ -439,12 +464,22 @@
 
     const last = done[done.length - 1];
     const lastSents = sentencesOf(last.reply);
-    const pick =
-      lastSents.find((s) => CONCLUSION_HINTS.some((h) => s.includes(h))) || lastSents[0] || "";
+    const hinted = lastSents.filter((s) => CONCLUSION_HINTS.some((h) => s.includes(h)));
+    let pick = "";
+    let pickScore = -1;
+    for (const sentence of hinted) {
+      const fits = sentence.length >= 40 && sentence.length <= 230 ? sentence.length : 0;
+      if (fits > pickScore) {
+        pickScore = fits;
+        pick = sentence;
+      }
+    }
+    if (!pick) pick = lastSents[0] || "";
+
     let conclusion = pick;
     const nextIdx = lastSents.indexOf(pick) + 1;
     const second = lastSents[nextIdx];
-    if (second && pick && pick.length + second.length <= 230) {
+    if (pick && second && pick.length + second.length <= 230) {
       conclusion = `${pick} ${second}`;
     }
     conclusion = trimTo(conclusion, 260);
@@ -455,8 +490,7 @@
     for (const [src, it] of latestBySource) {
       const sents = sentencesOf(it.reply);
       if (!sents.length) continue;
-      const best = sents.find((s) => ACTION_HINTS.some((h) => s.includes(h))) || sents[0];
-      tasks.push({ source: src, text: trimTo(best, 150) });
+      tasks.push({ source: src, text: trimTo(pickTaskSentence(sents), 150) });
     }
 
     return {
