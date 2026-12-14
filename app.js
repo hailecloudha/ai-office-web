@@ -6,7 +6,7 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns";
-  const PARTICIPANTS_KEY = "ai_office_room_participants_v3";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v4";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
 
   // 의사 방 식별자 (실제 meeting_id가 아닌 화면용 값)
@@ -37,9 +37,9 @@
     "grok",
     "gpt"
   ];
-  // A new meeting opens on the free line-up: pickle -> gemini -> exaone -> manus.
+  // A new meeting opens on the free line-up: pickle -> gemini -> exaone. 마누스는 기본 꺼짐.
   // 클로드는 키 미발급, 그록·Dots는 유료 충전, 뮤즈는 승인형이라 기본은 꺼 둔다.
-  const DEFAULT_PARTICIPANTS = ["pickle", "gemini", "exaone", "manus"];
+  const DEFAULT_PARTICIPANTS = ["pickle", "gemini", "exaone"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
