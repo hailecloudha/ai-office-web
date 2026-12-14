@@ -501,10 +501,34 @@
     }
   }
 
+  // 피드가 안쪽으로 스크롤되면(데스크톱·긴 회의) 피드 기준으로, 아니면 모바일처럼
+  // 페이지가 스크롤되니 화면 기준으로 "맨 아래를 보고 있는지"를 판단한다.
+  function feedScrolls(feedEl) {
+    return feedEl.scrollHeight > feedEl.clientHeight + 4;
+  }
+
+  function isNearBottom(feedEl) {
+    if (feedScrolls(feedEl)) {
+      return feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 90;
+    }
+    const docGap = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+    return docGap < 140;
+  }
+
+  function scrollToLatest(feedEl) {
+    if (feedScrolls(feedEl)) {
+      feedEl.scrollTop = feedEl.scrollHeight;
+      return;
+    }
+    const rect = feedEl.getBoundingClientRect();
+    const target = window.scrollY + rect.bottom - window.innerHeight + 16;
+    if (target > window.scrollY) window.scrollTo(0, target);
+  }
+
   function renderActiveRoom() {
     const feedEl = $("chat-feed");
     const prevTop = feedEl.scrollTop;
-    const nearBottom = feedEl.scrollHeight - prevTop - feedEl.clientHeight < 90;
+    const wasNearBottom = isNearBottom(feedEl);
 
     feedEl.innerHTML = "";
     const room = roomById(activeRoomId);
@@ -539,8 +563,8 @@
       }
     }
 
-    if (forceScroll || nearBottom) {
-      feedEl.scrollTop = feedEl.scrollHeight;
+    if (forceScroll || wasNearBottom) {
+      scrollToLatest(feedEl);
     } else {
       feedEl.scrollTop = prevTop;
     }

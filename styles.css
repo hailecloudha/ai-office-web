@@ -1011,5 +1011,6 @@ textarea:focus {
 
   .chat-feed {
     min-height: 240px;
+    max-height: 68dvh;
   }
 }
