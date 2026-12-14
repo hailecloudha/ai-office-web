@@ -8,6 +8,8 @@
   const TURNS_KEY = "ai_office_room_turns";
   const PARTICIPANTS_KEY = "ai_office_room_participants_v4";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
+  const HIDDEN_ROOMS_KEY = "ai_office_hidden_rooms_v1";
+  const SUMMARY_OPEN_KEY = "ai_office_summary_open";
 
   // 의사 방 식별자 (실제 meeting_id가 아닌 화면용 값)
   const NEW_ROOM = "__new_meeting__";
@@ -63,7 +65,36 @@
   let feedLoaded = false;
   let forceScroll = true;
 
+  // 숨긴 회의는 이 브라우저에만 저장한다 (릴레이 상태는 그대로 둔다)
+  let hiddenRoomIds = loadHiddenRooms();
+  let showHiddenRooms = false;
+  let summaryOpen = loadSummaryOpen();
+
   const $ = (id) => document.getElementById(id);
+
+  function loadHiddenRooms() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(HIDDEN_ROOMS_KEY) || "[]");
+      return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveHiddenRooms() {
+    try {
+      localStorage.setItem(HIDDEN_ROOMS_KEY, JSON.stringify([...hiddenRoomIds]));
+    } catch {
+      // 저장이 막혀 있어도 이번 화면에서는 숨김 상태를 유지한다
+    }
+  }
+
+  function loadSummaryOpen() {
+    const saved = sessionStorage.getItem(SUMMARY_OPEN_KEY);
+    if (saved !== null) return saved !== "0";
+    // 좁은 화면에서는 펼친 카드가 대화를 덮으니 기본은 접어 둔다
+    return !(window.matchMedia && window.matchMedia("(max-width: 899px)").matches);
+  }
 
   function loadParticipants() {
     let saved = null;
@@ -303,6 +334,7 @@
     }
 
     rooms.sort((a, b) => b.sortAt - a.sortAt);
+    for (const room of rooms) room.hidden = hiddenRoomIds.has(room.id);
     return rooms;
   }
 
@@ -324,6 +356,212 @@
     return currentRooms.find((r) => r.id === id) || null;
   }
 
+  // --- 회의 요약(핵심 결론 + AI별 담당 업무) ---
+  const CONCLUSION_HINTS = ["결론", "정리하면", "최종", "따라서", "그래서", "핵심", "우선", "먼저", "요약", "정리해"];
+  const ACTION_HINTS = [
+    "실행",
+    "적용",
+    "진행",
+    "확인",
+    "정리",
+    "이동",
+    "공유",
+    "업로드",
+    "다운로드",
+    "설치",
+    "검증",
+    "테스트",
+    "제안",
+    "담당",
+    "맡",
+    "처리",
+    "준비",
+    "체크",
+    "삭제",
+    "백업",
+    "설정",
+    "스크립트",
+    "자동화",
+    "측정",
+    "비교",
+    "전환",
+    "작성",
+    "발송",
+    "예약",
+    "추출",
+    "분리",
+    "정리하기"
+  ];
+
+  function cleanReplyText(text) {
+    return (text || "")
+      .replace(/^\[[^\]]*\d+\/\d+\]\s*/u, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function sentencesOf(text) {
+    // lookbehind 없는 문장 나누기 (구형 사파리에서도 문법 오류가 나지 않도록)
+    const out = [];
+    for (const chunk of cleanReplyText(text).split(/\s\|\s/u)) {
+      const pieces = chunk.split(/([.!?。！？])\s+/u);
+      let buf = "";
+      for (const piece of pieces) {
+        buf += piece;
+        if (/^[.!?。！？]$/u.test(piece)) {
+          out.push(buf);
+          buf = "";
+        }
+      }
+      if (buf.trim()) out.push(buf);
+    }
+    return out
+      .map((s) => s.replace(/^[\s\-•*·>]+/u, "").trim())
+      .filter((s) => s.length > 6);
+  }
+
+  function trimTo(text, max) {
+    const s = (text || "").trim();
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max);
+    const space = cut.lastIndexOf(" ");
+    return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trim()}…`;
+  }
+
+  // 답변 원문에서 핵심 결론 1~2문장과 발언자별 실행안을 추려낸다 (규칙 기반)
+  function buildMeetingSummary(room) {
+    const done = room.items.filter(
+      (it) => it.status === "done" && cleanReplyText(it.reply).length > 0
+    );
+    if (!done.length) return null;
+
+    const last = done[done.length - 1];
+    const lastSents = sentencesOf(last.reply);
+    const pick =
+      lastSents.find((s) => CONCLUSION_HINTS.some((h) => s.includes(h))) || lastSents[0] || "";
+    let conclusion = pick;
+    const nextIdx = lastSents.indexOf(pick) + 1;
+    const second = lastSents[nextIdx];
+    if (second && pick && pick.length + second.length <= 230) {
+      conclusion = `${pick} ${second}`;
+    }
+    conclusion = trimTo(conclusion, 260);
+
+    const latestBySource = new Map();
+    for (const it of done) latestBySource.set(it.source, it);
+    const tasks = [];
+    for (const [src, it] of latestBySource) {
+      const sents = sentencesOf(it.reply);
+      if (!sents.length) continue;
+      const best = sents.find((s) => ACTION_HINTS.some((h) => s.includes(h))) || sents[0];
+      tasks.push({ source: src, text: trimTo(best, 150) });
+    }
+
+    return {
+      conclusion,
+      tasks,
+      doneCount: done.length,
+      total: room.items.reduce((m, it) => Math.max(m, Number(it.turn_index || 1)), 1),
+      maxTurns: room.maxTurns,
+      running: room.items.some((it) => it.status === "pending")
+    };
+  }
+
+  function renderSummary(room) {
+    const box = $("room-summary");
+    const summary = room && room.kind === "meeting" ? buildMeetingSummary(room) : null;
+    box.innerHTML = "";
+    if (!summary) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+
+    const head = document.createElement("div");
+    head.className = "summary-head";
+    const title = document.createElement("span");
+    title.className = "summary-title";
+    title.textContent = "🤝 회의 요약";
+
+    const state = document.createElement("span");
+    state.className = `badge ${summary.running ? "pending" : "done"}`;
+    state.textContent = summary.running
+      ? `진행 중 ${summary.total}/${summary.maxTurns}`
+      : `완료 ${summary.maxTurns}/${summary.maxTurns}`;
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "summary-toggle";
+    toggle.textContent = summaryOpen ? "접기 ▲" : "펼치기 ▼";
+    toggle.setAttribute("aria-expanded", String(summaryOpen));
+    toggle.addEventListener("click", () => {
+      summaryOpen = !summaryOpen;
+      sessionStorage.setItem(SUMMARY_OPEN_KEY, summaryOpen ? "1" : "0");
+      renderSummary(roomById(activeRoomId));
+    });
+
+    head.appendChild(title);
+    head.appendChild(state);
+    head.appendChild(toggle);
+    box.appendChild(head);
+
+    if (!summaryOpen) return;
+
+    const body = document.createElement("div");
+    body.className = "summary-body";
+
+    if (summary.conclusion) {
+      const cLabel = document.createElement("div");
+      cLabel.className = "summary-label";
+      cLabel.textContent = "📌 핵심 결론";
+      const cText = document.createElement("p");
+      cText.className = "summary-conclusion";
+      cText.textContent = summary.conclusion;
+      body.appendChild(cLabel);
+      body.appendChild(cText);
+    }
+
+    if (summary.tasks.length) {
+      const tLabel = document.createElement("div");
+      tLabel.className = "summary-label";
+      tLabel.textContent = "🤖 AI별 담당 업무";
+      body.appendChild(tLabel);
+
+      const list = document.createElement("ul");
+      list.className = "summary-tasks";
+      for (const task of summary.tasks) {
+        const sp = speaker(task.source);
+        const li = document.createElement("li");
+        li.className = "summary-task";
+
+        const avatar = document.createElement("span");
+        avatar.className = `summary-avatar ${sp.who}`;
+        avatar.textContent = sp.avatar;
+
+        const name = document.createElement("span");
+        name.className = `summary-name ${sp.who}`;
+        name.textContent = sp.label;
+
+        const text = document.createElement("span");
+        text.className = "summary-task-text";
+        text.textContent = task.text;
+
+        li.appendChild(avatar);
+        li.appendChild(name);
+        li.appendChild(text);
+        list.appendChild(li);
+      }
+      body.appendChild(list);
+    }
+
+    const note = document.createElement("div");
+    note.className = "summary-note";
+    note.textContent = "각 AI 답변에서 자동으로 추려낸 요약이에요.";
+    body.appendChild(note);
+
+    box.appendChild(body);
+  }
+
   function sectionLabel(text) {
     const el = document.createElement("div");
     el.className = "rooms-section";
@@ -337,7 +575,6 @@
     btn.className = `room-item${room.id === activeRoomId ? " active" : ""}`;
     btn.dataset.roomId = room.id;
     if (room.id === activeRoomId) btn.setAttribute("aria-current", "true");
-
     const title = document.createElement("span");
     title.className = "room-item-title";
     title.textContent = `${room.kind === "legacy" ? "📌" : "🤝"} ${room.title}`;
@@ -362,6 +599,61 @@
     return btn;
   }
 
+  // 방 버튼 + 숨기기/복원 버튼을 한 줄에 묶는다 (버튼 안에 버튼을 넣을 수 없다)
+  function roomRow(room, isHidden = false) {
+    const row = document.createElement("div");
+    row.className = "room-row";
+    row.appendChild(roomListButton(room));
+
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = `room-action${isHidden ? " restore" : ""}`;
+    action.title = isHidden ? "목록에 다시 보이기" : "목록에서 숨기기 (이 브라우저에만 저장돼요)";
+    action.setAttribute("aria-label", action.title);
+    action.textContent = isHidden ? "↺" : "🗑";
+    action.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (isHidden) unhideRoom(room.id);
+      else hideRoom(room.id);
+    });
+    row.appendChild(action);
+    return row;
+  }
+
+  function hideRoom(id) {
+    hiddenRoomIds.add(id);
+    saveHiddenRooms();
+    if (activeRoomId === id) {
+      const nextVisible = buildRooms(feedItems).filter((r) => !r.hidden);
+      activeRoomId = nextVisible.length ? nextVisible[0].id : NEW_ROOM;
+      forceScroll = true;
+      sessionStorage.setItem(ACTIVE_ROOM_KEY, activeRoomId);
+    }
+    renderRoomsAndFeed();
+  }
+
+  function unhideRoom(id) {
+    hiddenRoomIds.delete(id);
+    saveHiddenRooms();
+    renderRoomsAndFeed();
+  }
+
+  function hiddenRoomsToggle() {
+    const hiddenCount = currentRooms.filter((r) => r.hidden).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rooms-hidden-toggle";
+    btn.setAttribute("aria-pressed", String(showHiddenRooms));
+    btn.textContent = showHiddenRooms
+      ? "↩ 숨긴 회의 닫기"
+      : `🗂 숨긴 회의 ${hiddenCount}개 보기`;
+    btn.addEventListener("click", () => {
+      showHiddenRooms = !showHiddenRooms;
+      renderRoomList(currentRooms);
+    });
+    return btn;
+  }
+
   function renderRoomList(rooms) {
     const listEl = $("rooms-list");
     const prevScroll = listEl.scrollTop;
@@ -382,9 +674,11 @@
     newEntry.appendChild(newMeta);
     listEl.appendChild(newEntry);
 
-    // 2) 자동 회의방
-    const meetingRooms = rooms.filter((r) => r.kind === "meeting");
-    const legacyRooms = rooms.filter((r) => r.kind === "legacy");
+    // 2) 자동 회의방 (숨긴 방은 기본으로 목록에서 빼 둔다)
+    const visibleRooms = rooms.filter((r) => !r.hidden);
+    const hiddenRooms = rooms.filter((r) => r.hidden);
+    const meetingRooms = visibleRooms.filter((r) => r.kind === "meeting");
+    const legacyRooms = visibleRooms.filter((r) => r.kind === "legacy");
 
     listEl.appendChild(sectionLabel(`🤝 회의방 ${meetingRooms.length}`));
     if (!meetingRooms.length) {
@@ -393,13 +687,22 @@
       hint.textContent = "아직 만든 회의방이 없어요. ‘+ 새 회의’로 시작해 보세요.";
       listEl.appendChild(hint);
     } else {
-      meetingRooms.forEach((room) => listEl.appendChild(roomListButton(room)));
+      meetingRooms.forEach((room) => listEl.appendChild(roomRow(room)));
     }
 
     // 3) meeting_id가 없는 구형 단건 메시지
     if (legacyRooms.length) {
       listEl.appendChild(sectionLabel("📌 기타 · 단건"));
-      legacyRooms.forEach((room) => listEl.appendChild(roomListButton(room)));
+      legacyRooms.forEach((room) => listEl.appendChild(roomRow(room)));
+    }
+
+    // 4) 숨긴 회의 (보관함) — 토글로 열어야 보인다
+    if (hiddenRooms.length) {
+      listEl.appendChild(hiddenRoomsToggle());
+      if (showHiddenRooms) {
+        listEl.appendChild(sectionLabel(`🗂 숨긴 회의 ${hiddenRooms.length}`));
+        hiddenRooms.forEach((room) => listEl.appendChild(roomRow(room, true)));
+      }
     }
 
     listEl.scrollTop = prevScroll;
@@ -620,6 +923,7 @@
 
     renderRoomList(currentRooms);
     renderActiveRoom();
+    renderSummary(roomById(activeRoomId));
     updateRoomChrome();
   }
 

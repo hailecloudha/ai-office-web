@@ -1014,3 +1014,192 @@ textarea:focus {
     max-height: 68dvh;
   }
 }
+
+/* ===== 회의방 숨기기/보관 ===== */
+
+.room-row {
+  position: relative;
+}
+
+.room-row .room-item {
+  padding-right: 34px;
+}
+
+.room-action {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.room-row:hover .room-action,
+.room-action:focus-visible {
+  opacity: 1;
+}
+
+.room-action:hover {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.room-action.restore:hover {
+  color: var(--pickle-accent);
+  border-color: #86efac;
+}
+
+.rooms-hidden-toggle {
+  appearance: none;
+  width: 100%;
+  margin-top: 4px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.rooms-hidden-toggle:hover {
+  background: #f8fafc;
+  color: var(--text);
+}
+
+/* ===== 회의 요약 카드 (핵심 결론 + AI별 담당 업무) ===== */
+
+.room-summary {
+  background: var(--surface);
+  border: 1px solid #f6dbe5;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #a8456d;
+}
+
+.summary-toggle {
+  margin-left: auto;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 44dvh;
+  overflow-y: auto;
+}
+
+.summary-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.summary-conclusion {
+  margin: 0;
+  padding: 8px 10px;
+  background: #fff7fa;
+  border: 1px solid #fbe3eb;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.summary-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.summary-task {
+  display: grid;
+  grid-template-columns: 22px auto 1fr;
+  align-items: start;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.summary-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.summary-avatar.me { background: var(--me-bg); color: var(--me-text); }
+.summary-avatar.pickle { background: var(--pickle-bg); color: var(--pickle-accent); }
+.summary-avatar.muse { background: var(--muse-bg); color: var(--muse-accent); }
+.summary-avatar.gemini { background: var(--gemini-bg); color: var(--gemini-accent); }
+.summary-avatar.exaone { background: var(--exaone-bg); color: var(--exaone-accent); }
+.summary-avatar.manus { background: var(--manus-bg); color: var(--manus-accent); }
+.summary-avatar.claude { background: var(--claude-bg); color: var(--claude-accent); }
+.summary-avatar.grok { background: var(--grok-bg); color: #ffffff; }
+.summary-avatar.gpt { background: var(--gpt-bg); color: var(--gpt-accent); }
+
+.summary-name { font-weight: 800; white-space: nowrap; }
+.summary-name.muse { color: var(--muse-accent); }
+.summary-name.pickle { color: var(--pickle-accent); }
+.summary-name.gemini { color: var(--gemini-accent); }
+.summary-name.exaone { color: var(--exaone-accent); }
+.summary-name.manus { color: var(--manus-accent); }
+.summary-name.claude { color: var(--claude-accent); }
+.summary-name.grok { color: #111827; }
+.summary-name.gpt { color: var(--gpt-accent); }
+
+.summary-task-text {
+  color: #374151;
+  word-break: break-word;
+}
+
+.summary-note {
+  font-size: 10.5px;
+  color: #9ca3af;
+  margin-top: 2px;
+}
