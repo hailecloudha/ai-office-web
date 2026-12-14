@@ -16,6 +16,10 @@
   --claude-accent: #9a4f1f;
   --gemini-bg: #e0e7ff;
   --gemini-accent: #4f46e5;
+  --exaone-bg: #ffe4e6;
+  --exaone-accent: #be123c;
+  --manus-bg: #e2e8f0;
+  --manus-accent: #334155;
   --gpt-bg: #dbeafe;
   --gpt-accent: #1d4ed8;
   --primary: #111827;
@@ -394,6 +398,18 @@ textarea:focus {
   border-left-color: var(--claude-accent);
 }
 
+.direct-a.gemini {
+  border-left-color: var(--gemini-accent);
+}
+
+.direct-a.exaone {
+  border-left-color: var(--exaone-accent);
+}
+
+.direct-a.manus {
+  border-left-color: var(--manus-accent);
+}
+
 .direct-a.gpt {
   border-left-color: var(--gpt-accent);
 }
@@ -493,6 +509,20 @@ textarea:focus {
   color: var(--gemini-accent);
 }
 
+.avatar.exaone {
+  background: var(--exaone-bg);
+  color: var(--exaone-accent);
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+
+.avatar.manus {
+  background: var(--manus-bg);
+  color: var(--manus-accent);
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+
 .avatar.gpt {
   background: var(--gpt-bg);
   color: var(--gpt-accent);
@@ -562,6 +592,18 @@ textarea:focus {
   border-bottom-left-radius: 4px;
 }
 
+.bubble.exaone {
+  background: var(--exaone-bg);
+  color: #881337;
+  border-bottom-left-radius: 4px;
+}
+
+.bubble.manus {
+  background: var(--manus-bg);
+  color: #1e293b;
+  border-bottom-left-radius: 4px;
+}
+
 .bubble.gpt {
   background: var(--gpt-bg);
   color: #10275e;
@@ -590,6 +632,14 @@ textarea:focus {
 
 .sender-name.gemini {
   color: var(--gemini-accent);
+}
+
+.sender-name.exaone {
+  color: var(--exaone-accent);
+}
+
+.sender-name.manus {
+  color: var(--manus-accent);
 }
 
 .sender-name.gpt {
