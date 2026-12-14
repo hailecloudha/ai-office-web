@@ -123,6 +123,16 @@
     return speaker(source).label;
   }
 
+  // '엑사원은' / '마누스는' - 받침에 따라 은/는을 고른다.
+  function eunNeun(word) {
+    const ch = (word || "").trim().slice(-1);
+    const code = ch.charCodeAt(0);
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      return (code - 0xac00) % 28 === 0 ? "는" : "은";
+    }
+    return "는";
+  }
+
   // --- Tab 1: 비서실 지시 ---
   async function loadDirectReplies() {
     if (!getToken()) return;
@@ -362,7 +372,10 @@
     } else {
       helper += " 뮤즈 차례만 답을 기다려요.";
     }
-    if (botNames.length) helper += ` ${botNames.join("·")}는 서버가 직접 불러요.`;
+    if (botNames.length) {
+      const lastBot = botNames[botNames.length - 1];
+      helper += ` ${botNames.join("·")}${eunNeun(lastBot)} 서버가 직접 불러요.`;
+    }
     $("mode-helper").textContent = helper;
     $("room-input").placeholder = `자동 회의 주제를 입력하세요 (${meetingTurns}턴 진행)...`;
   }
