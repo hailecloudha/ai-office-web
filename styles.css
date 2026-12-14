@@ -938,7 +938,7 @@ textarea:focus {
   }
 
   .chat-feed {
-    min-height: 260px;
+    min-height: 200px;
   }
 }
 
