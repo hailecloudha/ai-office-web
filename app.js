@@ -6,11 +6,12 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns";
-  const PARTICIPANTS_KEY = "ai_office_room_participants";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v2";
 
   const SPEAKERS = {
     "agent-room": { label: "메타 뮤즈", who: "muse", avatar: "M" },
     "pickle": { label: "피클AI", who: "pickle", avatar: "ㅊ" },
+    "gemini": { label: "제미나이", who: "gemini", avatar: "♊" },
     "grok": { label: "그록봇", who: "grok", avatar: "G" },
     "claude": { label: "클로드", who: "claude", avatar: "C" },
     "gpt": { label: "ChatGPT Dots", who: "gpt", avatar: "D" },
@@ -19,10 +20,11 @@
 
   // Every participant a meeting can have, in the order the pills are shown.
   // 고른 순서대로 말하고, 메타 뮤즈는 들어 있으면 맨 앞에서 회의를 연다.
-  const PARTICIPANT_ORDER = ["agent-room", "pickle", "grok", "claude", "gpt"];
-  // A new meeting opens fully automatic: the muse is only in it when picked.
-  const DEFAULT_PARTICIPANTS = ["pickle", "grok", "claude", "gpt"];
-  const BOT_SOURCES = ["grok", "claude", "gpt"];
+  const PARTICIPANT_ORDER = ["agent-room", "pickle", "gemini", "claude", "grok", "gpt"];
+  // A new meeting opens fully automatic on the free line-up: pickle -> gemini -> claude.
+  // The paid bots (grok, ChatGPT Dots) start unchecked so a meeting never spends on them.
+  const DEFAULT_PARTICIPANTS = ["pickle", "gemini", "claude"];
+  const BOT_SOURCES = ["gemini", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
   let roomMode = sessionStorage.getItem(MODE_KEY) || "single";

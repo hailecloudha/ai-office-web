@@ -14,6 +14,8 @@
   --grok-accent: #e5e7eb;
   --claude-bg: #f6e7d8;
   --claude-accent: #9a4f1f;
+  --gemini-bg: #e0e7ff;
+  --gemini-accent: #4f46e5;
   --gpt-bg: #dbeafe;
   --gpt-accent: #1d4ed8;
   --primary: #111827;
@@ -486,6 +488,11 @@ textarea:focus {
   color: var(--claude-accent);
 }
 
+.avatar.gemini {
+  background: var(--gemini-bg);
+  color: var(--gemini-accent);
+}
+
 .avatar.gpt {
   background: var(--gpt-bg);
   color: var(--gpt-accent);
@@ -549,6 +556,12 @@ textarea:focus {
   border-bottom-left-radius: 4px;
 }
 
+.bubble.gemini {
+  background: var(--gemini-bg);
+  color: #312e81;
+  border-bottom-left-radius: 4px;
+}
+
 .bubble.gpt {
   background: var(--gpt-bg);
   color: #10275e;
@@ -573,6 +586,10 @@ textarea:focus {
 
 .sender-name.claude {
   color: var(--claude-accent);
+}
+
+.sender-name.gemini {
+  color: var(--gemini-accent);
 }
 
 .sender-name.gpt {
