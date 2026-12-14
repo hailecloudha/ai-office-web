@@ -214,11 +214,6 @@ html, body {
   flex-wrap: wrap;
 }
 
-.pill.fixed {
-  border-style: dashed;
-  cursor: default;
-}
-
 .pill,
 .turn-pill,
 .mode-btn {

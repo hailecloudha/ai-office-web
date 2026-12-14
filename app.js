@@ -17,8 +17,11 @@
     "web": { label: "웹 대시보드", who: "muse", avatar: "M" }
   };
 
-  // Participants the user can add to a meeting. The muse is always first (approval hinge).
-  const BOT_OPTIONS = ["pickle", "grok", "claude", "gpt"];
+  // Every participant a meeting can have, in the order the pills are shown.
+  // 고른 순서대로 말하고, 메타 뮤즈는 들어 있으면 맨 앞에서 회의를 연다.
+  const PARTICIPANT_ORDER = ["agent-room", "pickle", "grok", "claude", "gpt"];
+  // A new meeting opens fully automatic: the muse is only in it when picked.
+  const DEFAULT_PARTICIPANTS = ["pickle", "grok", "claude", "gpt"];
   const BOT_SOURCES = ["grok", "claude", "gpt"];
 
   let directSource = "agent-room";
@@ -26,7 +29,7 @@
   let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || "6");
   if (![4, 6, 8, 10].includes(meetingTurns)) meetingTurns = 6;
 
-  let selectedBots = loadParticipants();
+  let selectedParticipants = loadParticipants();
 
   let hiddenFeedIds = new Set();
   let lastHiddenSnapshot = null;
@@ -43,9 +46,9 @@
     } catch {
       saved = null;
     }
-    if (!Array.isArray(saved)) return [...BOT_OPTIONS];
-    const picked = BOT_OPTIONS.filter((s) => saved.includes(s));
-    return picked.length ? picked : [...BOT_OPTIONS];
+    if (!Array.isArray(saved)) return [...DEFAULT_PARTICIPANTS];
+    const picked = PARTICIPANT_ORDER.filter((s) => saved.includes(s));
+    return picked.length ? picked : [...DEFAULT_PARTICIPANTS];
   }
 
   function getToken() {
@@ -307,7 +310,7 @@
   function syncModeUI() {
     sessionStorage.setItem(MODE_KEY, roomMode);
     sessionStorage.setItem(TURNS_KEY, String(meetingTurns));
-    sessionStorage.setItem(PARTICIPANTS_KEY, JSON.stringify(selectedBots));
+    sessionStorage.setItem(PARTICIPANTS_KEY, JSON.stringify(selectedParticipants));
 
     document.querySelectorAll(".mode-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.mode === roomMode);
@@ -316,24 +319,39 @@
       btn.classList.toggle("active", Number(btn.dataset.turns) === meetingTurns);
     });
     document.querySelectorAll("#participant-pills .pill").forEach((btn) => {
-      const src = btn.dataset.source;
-      btn.classList.toggle("active", src === "agent-room" ? true : selectedBots.includes(src));
+      btn.classList.toggle("active", selectedParticipants.includes(btn.dataset.source));
     });
 
     const isMeeting = roomMode === "meeting";
     $("turn-pills").hidden = !isMeeting;
     $("participant-row").hidden = !isMeeting;
 
-    const names = ["메타 뮤즈", ...selectedBots.map((s) => speakerLabel(s))];
-    const autoNames = selectedBots.filter((s) => BOT_SOURCES.includes(s)).map((s) => speakerLabel(s));
-    $("mode-helper").textContent = isMeeting
-      ? `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.${
-          autoNames.length ? ` ${autoNames.join("·")}는 서버가 직접 불러와요.` : ""
-        }`
-      : "메타 뮤즈에게 1회 질문을 보냅니다.";
-    $("room-input").placeholder = isMeeting
-      ? `자동 회의 주제를 입력하세요 (${meetingTurns}턴 진행)...`
-      : "질문을 입력하세요...";
+    if (!isMeeting) {
+      $("mode-helper").textContent = "메타 뮤즈에게 1회 질문을 보냅니다.";
+      $("room-input").placeholder = "질문을 입력하세요...";
+      return;
+    }
+
+    const names = selectedParticipants.map((s) => speakerLabel(s));
+    const botNames = selectedParticipants
+      .filter((s) => BOT_SOURCES.includes(s))
+      .map((s) => speakerLabel(s));
+    const hasMuse = selectedParticipants.includes("agent-room");
+    const hasPickle = selectedParticipants.includes("pickle");
+
+    let helper = `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.`;
+    if (!hasMuse && !hasPickle) {
+      helper += " 서버가 끝까지 알아서 돌려요.";
+    } else if (!hasMuse) {
+      helper += " 메타 뮤즈 없이 전자동으로 돌아가고, 피클AI 차례만 피클이 5분마다 확인해서 답해요.";
+    } else if (hasPickle) {
+      helper += " 뮤즈·피클AI 차례만 답을 기다려요.";
+    } else {
+      helper += " 뮤즈 차례만 답을 기다려요.";
+    }
+    if (botNames.length) helper += ` ${botNames.join("·")}는 서버가 직접 불러요.`;
+    $("mode-helper").textContent = helper;
+    $("room-input").placeholder = `자동 회의 주제를 입력하세요 (${meetingTurns}턴 진행)...`;
   }
 
   function startPolling() {
@@ -465,12 +483,14 @@
   document.querySelectorAll("#participant-pills .pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       const src = btn.dataset.source;
-      if (src === "agent-room") return; // the muse is always first and always in the meeting
-      if (selectedBots.includes(src)) {
-        if (selectedBots.length === 1) return; // keep at least one participant
-        selectedBots = selectedBots.filter((s) => s !== src);
+      if (selectedParticipants.includes(src)) {
+        if (selectedParticipants.length === 1) return; // keep at least one participant
+        selectedParticipants = selectedParticipants.filter((s) => s !== src);
       } else {
-        selectedBots = BOT_OPTIONS.filter((s) => s === src || selectedBots.includes(s));
+        // Re-add in the fixed pill order so the meeting order stays readable.
+        selectedParticipants = PARTICIPANT_ORDER.filter(
+          (s) => s === src || selectedParticipants.includes(s)
+        );
       }
       syncModeUI();
     });
@@ -484,10 +504,10 @@
     const isMeeting = roomMode === "meeting";
     const body = {
       message,
-      source: "agent-room",
+      source: isMeeting ? selectedParticipants[0] : "agent-room",
       meeting_turns: isMeeting ? meetingTurns : 1
     };
-    if (isMeeting) body.participants = selectedBots.slice();
+    if (isMeeting) body.participants = selectedParticipants.slice();
     await apiFetch("/api/muse-chat/send", {
       method: "POST",
       body: JSON.stringify(body)
