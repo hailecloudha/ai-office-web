@@ -7,6 +7,11 @@
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns";
   const PARTICIPANTS_KEY = "ai_office_room_participants_v3";
+  const ACTIVE_ROOM_KEY = "ai_office_active_room";
+
+  // 의사 방 식별자 (실제 meeting_id가 아닌 화면용 값)
+  const NEW_ROOM = "__new_meeting__";
+  const LEGACY_ROOM = "__legacy__";
 
   const SPEAKERS = {
     "agent-room": { label: "메타 뮤즈", who: "muse", avatar: "M" },
@@ -49,6 +54,13 @@
   let directTimer = null;
   let roomTimer = null;
   let quickTimer = null;
+
+  // --- 회의방 상태 ---
+  let feedItems = [];
+  let currentRooms = [];
+  let activeRoomId = NEW_ROOM;
+  let roomPickedOnce = false;
+  let forceScroll = true;
 
   const $ = (id) => document.getElementById(id);
 
@@ -109,6 +121,30 @@
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
     return d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // 회의방 목록은 좁으니 24시간제로 짧게 찍는다. 오늘이 아니면 날짜도 붙인다.
+  function formatStamp(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const hhmm = d.toLocaleTimeString("ko-KR", {
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    return sameDay ? hhmm : `${d.getMonth() + 1}/${d.getDate()} ${hhmm}`;
+  }
+
+  function timeValue(iso) {
+    if (!iso) return 0;
+    const t = new Date(iso).getTime();
+    return Number.isNaN(t) ? 0 : t;
   }
 
   function stripFirstTurnPrefix(text) {
@@ -202,23 +238,170 @@
     }
   }
 
-  // --- Tab 2: 에이전트 채팅방 ---
-  async function loadRoomFeed() {
-    if (!getToken()) return;
-    try {
-      const data = await apiFetch("/api/agent-chat/feed");
-      const items = data.items || [];
-      renderChatFeed(items);
+  // --- Tab 2: 에이전트 채팅방 (회의방 단위) ---
 
-      const hasPending = items.some((it) => it.status === "pending");
-      $("room-status").textContent = hasPending
-        ? "다음 답변을 기다려요"
-        : `동기화 완료 (${formatTime(new Date().toISOString())})`;
-    } catch (err) {
-      if (err.message !== "Unauthorized") {
-        $("room-status").textContent = "동기화 중 오류가 발생했어요";
+  // 피드 전체를 회의방 단위로 묶는다. meeting_id가 없는 단건 메시지는 한 방에 모은다.
+  function buildRooms(items) {
+    const meetings = new Map();
+    const legacyItems = [];
+
+    for (const it of items) {
+      if (!it.meeting_id) {
+        legacyItems.push(it);
+        continue;
       }
+      let room = meetings.get(it.meeting_id);
+      if (!room) {
+        room = { id: it.meeting_id, items: [], topic: "", maxTurns: 1 };
+        meetings.set(it.meeting_id, room);
+      }
+      room.items.push(it);
+      if (!room.topic && it.topic) room.topic = String(it.topic);
+      const maxT = Number(it.max_turns || 1);
+      if (maxT > room.maxTurns) room.maxTurns = maxT;
     }
+
+    const rooms = [];
+    for (const room of meetings.values()) {
+      room.items.sort(
+        (a, b) => Number(a.turn_index || 1) - Number(b.turn_index || 1) || timeValue(a.created_at) - timeValue(b.created_at)
+      );
+      const last = room.items[room.items.length - 1];
+      const lastTurn = room.items.reduce((m, it) => Math.max(m, Number(it.turn_index || 1)), 1);
+      const hasPending = room.items.some((it) => it.status === "pending");
+      const hasFailed = room.items.some((it) => it.status === "failed");
+      const status = hasPending ? "pending" : hasFailed ? "failed" : "done";
+      rooms.push({
+        id: room.id,
+        kind: "meeting",
+        title: meetingTitle(room),
+        items: room.items,
+        info: `${lastTurn}/${room.maxTurns}턴`,
+        status,
+        statusText: hasPending ? "진행 중" : hasFailed ? "일부 실패" : "완료",
+        timeText: formatStamp(last.created_at),
+        sortAt: timeValue(last.created_at)
+      });
+    }
+
+    if (legacyItems.length) {
+      legacyItems.sort((a, b) => timeValue(a.created_at) - timeValue(b.created_at));
+      const last = legacyItems[legacyItems.length - 1];
+      const hasPending = legacyItems.some((it) => it.status === "pending");
+      rooms.push({
+        id: LEGACY_ROOM,
+        kind: "legacy",
+        title: "단건 메시지 모음",
+        items: legacyItems,
+        info: `${legacyItems.length}건`,
+        status: hasPending ? "pending" : "misc",
+        statusText: hasPending ? "대기 중" : "단건",
+        timeText: formatStamp(last.created_at),
+        sortAt: timeValue(last.created_at)
+      });
+    }
+
+    rooms.sort((a, b) => b.sortAt - a.sortAt);
+    return rooms;
+  }
+
+  function meetingTitle(room) {
+    const first = room.items[0];
+    const raw = (room.topic || (first ? stripFirstTurnPrefix(first.message) : "") || "").trim();
+    const lines = raw
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!lines.length) return "제목 없는 회의";
+    // 실제 주제는 "자 이번에는:" 같은 짧은 도입 문장 뒤에 본문이 오는 경우가 많다.
+    // 한 줄짜리 짧은 꼬리표 대신 내용이 있는 첫 줄을 제목으로 쓴다.
+    const pick = lines.find((line) => line.length >= 12) || lines[0];
+    return pick.length > 60 ? `${pick.slice(0, 60)}…` : pick;
+  }
+
+  function roomById(id) {
+    return currentRooms.find((r) => r.id === id) || null;
+  }
+
+  function sectionLabel(text) {
+    const el = document.createElement("div");
+    el.className = "rooms-section";
+    el.textContent = text;
+    return el;
+  }
+
+  function roomListButton(room) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `room-item${room.id === activeRoomId ? " active" : ""}`;
+    btn.dataset.roomId = room.id;
+    if (room.id === activeRoomId) btn.setAttribute("aria-current", "true");
+
+    const title = document.createElement("span");
+    title.className = "room-item-title";
+    title.textContent = `${room.kind === "legacy" ? "📌" : "🤝"} ${room.title}`;
+
+    const meta = document.createElement("span");
+    meta.className = "room-item-meta";
+    const badge = document.createElement("span");
+    badge.className = `badge ${room.status}`;
+    badge.textContent = room.statusText;
+    const info = document.createElement("span");
+    info.textContent = room.info;
+    const time = document.createElement("span");
+    time.className = "room-item-time";
+    time.textContent = room.timeText;
+    meta.appendChild(badge);
+    meta.appendChild(info);
+    meta.appendChild(time);
+
+    btn.appendChild(title);
+    btn.appendChild(meta);
+    btn.addEventListener("click", () => selectRoom(room.id));
+    return btn;
+  }
+
+  function renderRoomList(rooms) {
+    const listEl = $("rooms-list");
+    const prevScroll = listEl.scrollTop;
+    listEl.innerHTML = "";
+
+    // 1) 새 회의
+    const newEntry = document.createElement("button");
+    newEntry.type = "button";
+    newEntry.className = `room-item room-new${activeRoomId === NEW_ROOM ? " active" : ""}`;
+    newEntry.addEventListener("click", startNewMeeting);
+    const newTitle = document.createElement("span");
+    newTitle.className = "room-item-title";
+    newTitle.textContent = "➕ 새 회의";
+    const newMeta = document.createElement("span");
+    newMeta.className = "room-item-meta";
+    newMeta.textContent = "새 안건으로 시작";
+    newEntry.appendChild(newTitle);
+    newEntry.appendChild(newMeta);
+    listEl.appendChild(newEntry);
+
+    // 2) 자동 회의방
+    const meetingRooms = rooms.filter((r) => r.kind === "meeting");
+    const legacyRooms = rooms.filter((r) => r.kind === "legacy");
+
+    listEl.appendChild(sectionLabel(`🤝 회의방 ${meetingRooms.length}`));
+    if (!meetingRooms.length) {
+      const hint = document.createElement("div");
+      hint.className = "rooms-empty";
+      hint.textContent = "아직 만든 회의방이 없어요. ‘+ 새 회의’로 시작해 보세요.";
+      listEl.appendChild(hint);
+    } else {
+      meetingRooms.forEach((room) => listEl.appendChild(roomListButton(room)));
+    }
+
+    // 3) meeting_id가 없는 구형 단건 메시지
+    if (legacyRooms.length) {
+      listEl.appendChild(sectionLabel("📌 기타 · 단건"));
+      legacyRooms.forEach((room) => listEl.appendChild(roomListButton(room)));
+    }
+
+    listEl.scrollTop = prevScroll;
   }
 
   function createBubbleRow({ who, avatarText, senderName, text, timeText, turnBadge }) {
@@ -268,66 +451,188 @@
     return row;
   }
 
-  function renderChatFeed(items) {
+  function appendFeedItem(feedEl, it) {
+    const isMeeting = Boolean(it.meeting_id);
+    const turnBadge = isMeeting ? `회의 ${it.turn_index}/${it.max_turns}` : "";
+    const sp = speaker(it.source);
+
+    if (isMeeting && Number(it.turn_index) >= 2) {
+      const pillRow = document.createElement("div");
+      pillRow.className = "relay-pill-row";
+      const pill = document.createElement("span");
+      pill.className = "relay-pill";
+      pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${sp.label}에게 전달 중`;
+      pillRow.appendChild(pill);
+      feedEl.appendChild(pillRow);
+    } else {
+      const text = isMeeting ? stripFirstTurnPrefix(it.message) : it.message;
+      feedEl.appendChild(
+        createBubbleRow({
+          who: "me",
+          avatarText: "나",
+          senderName: "나",
+          text,
+          timeText: formatTime(it.created_at),
+          turnBadge
+        })
+      );
+    }
+
+    if (it.status === "done" && it.reply) {
+      feedEl.appendChild(
+        createBubbleRow({
+          who: sp.who,
+          avatarText: sp.avatar,
+          senderName: sp.label,
+          text: it.reply,
+          timeText: formatTime(it.replied_at),
+          turnBadge
+        })
+      );
+    } else if (it.status === "failed") {
+      const failRow = document.createElement("div");
+      failRow.className = "relay-pill-row";
+      const failPill = document.createElement("span");
+      failPill.className = "relay-pill failed";
+      failPill.textContent = `⚠️ ${sp.label} 응답 실패 · ${it.error || "사유 미상"}`;
+      failRow.appendChild(failPill);
+      feedEl.appendChild(failRow);
+    }
+  }
+
+  function renderActiveRoom() {
     const feedEl = $("chat-feed");
+    const prevTop = feedEl.scrollTop;
+    const nearBottom = feedEl.scrollHeight - prevTop - feedEl.clientHeight < 90;
+
     feedEl.innerHTML = "";
+    const room = roomById(activeRoomId);
 
-    const visible = items.filter((it) => !hiddenFeedIds.has(it.id));
-    if (!visible.length) {
-      feedEl.innerHTML = `<div class="empty-state">대화방이 비어 있어요.</div>`;
-      return;
-    }
-
-    for (const it of visible) {
-      const isMeeting = Boolean(it.meeting_id);
-      const turnBadge = isMeeting ? `회의 ${it.turn_index}/${it.max_turns}` : "";
-      const sp = speaker(it.source);
-
-      if (isMeeting && it.turn_index >= 2) {
-        const pillRow = document.createElement("div");
-        pillRow.className = "relay-pill-row";
-        const pill = document.createElement("span");
-        pill.className = "relay-pill";
-        pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${sp.label}에게 전달 중`;
-        pillRow.appendChild(pill);
-        feedEl.appendChild(pillRow);
+    if (!room) {
+      const blank = document.createElement("div");
+      blank.className = "room-blank";
+      const icon = document.createElement("div");
+      icon.className = "room-blank-icon";
+      icon.textContent = "🆕";
+      const title = document.createElement("p");
+      title.className = "room-blank-title";
+      title.textContent = "새 회의를 시작해요";
+      const desc = document.createElement("p");
+      desc.className = "room-blank-desc";
+      desc.textContent =
+        "아래에 안건이나 질문을 입력하면 이 자리에 새 회의방이 열리고, 그 회의 답변만 보여요.";
+      blank.appendChild(icon);
+      blank.appendChild(title);
+      blank.appendChild(desc);
+      feedEl.appendChild(blank);
+    } else {
+      const visible = room.items.filter((it) => !hiddenFeedIds.has(it.id));
+      if (!visible.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent =
+          room.kind === "legacy" ? "보여줄 단건 메시지가 없어요." : "이 회의방에 보이는 메시지가 없어요.";
+        feedEl.appendChild(empty);
       } else {
-        const text = isMeeting ? stripFirstTurnPrefix(it.message) : it.message;
-        feedEl.appendChild(
-          createBubbleRow({
-            who: "me",
-            avatarText: "나",
-            senderName: "나",
-            text,
-            timeText: formatTime(it.created_at),
-            turnBadge
-          })
-        );
-      }
-
-      if (it.status === "done" && it.reply) {
-        feedEl.appendChild(
-          createBubbleRow({
-            who: sp.who,
-            avatarText: sp.avatar,
-            senderName: sp.label,
-            text: it.reply,
-            timeText: formatTime(it.replied_at),
-            turnBadge
-          })
-        );
-      } else if (it.status === "failed") {
-        const failRow = document.createElement("div");
-        failRow.className = "relay-pill-row";
-        const failPill = document.createElement("span");
-        failPill.className = "relay-pill failed";
-        failPill.textContent = `⚠️ ${sp.label} 응답 실패 · ${it.error || "사유 미상"}`;
-        failRow.appendChild(failPill);
-        feedEl.appendChild(failRow);
+        visible.forEach((it) => appendFeedItem(feedEl, it));
       }
     }
 
-    feedEl.scrollTop = feedEl.scrollHeight;
+    if (forceScroll || nearBottom) {
+      feedEl.scrollTop = feedEl.scrollHeight;
+    } else {
+      feedEl.scrollTop = prevTop;
+    }
+    forceScroll = false;
+  }
+
+  function updateRoomChrome() {
+    const room = roomById(activeRoomId);
+    const title = room ? room.title : "새 회의";
+    $("room-current-title").textContent = title;
+    $("room-mobile-title").textContent = title;
+
+    const hasPending = room ? room.items.some((it) => it.status === "pending") : false;
+    $("room-status").textContent = hasPending
+      ? "다음 답변을 기다려요"
+      : `동기화 완료 (${formatTime(new Date().toISOString())})`;
+
+    const canClear = Boolean(room && room.items.length);
+    $("room-clear-btn").hidden = !canClear;
+  }
+
+  function renderRoomsAndFeed() {
+    currentRooms = buildRooms(feedItems);
+
+    if (!roomPickedOnce) {
+      roomPickedOnce = true;
+      let saved = null;
+      try {
+        saved = sessionStorage.getItem(ACTIVE_ROOM_KEY);
+      } catch {
+        saved = null;
+      }
+      if (saved && currentRooms.some((r) => r.id === saved)) {
+        activeRoomId = saved;
+        forceScroll = true;
+      } else if (currentRooms.length) {
+        activeRoomId = currentRooms[0].id;
+        forceScroll = true;
+      } else {
+        activeRoomId = NEW_ROOM;
+      }
+    } else if (activeRoomId !== NEW_ROOM && !roomById(activeRoomId)) {
+      // 방이 사라졌어요 (릴레이 초기화·보관 한도 초과 등) → 가장 최근 방으로
+      activeRoomId = currentRooms.length ? currentRooms[0].id : NEW_ROOM;
+      forceScroll = true;
+      sessionStorage.setItem(ACTIVE_ROOM_KEY, activeRoomId);
+    }
+
+    renderRoomList(currentRooms);
+    renderActiveRoom();
+    updateRoomChrome();
+  }
+
+  async function loadRoomFeed() {
+    if (!getToken()) return;
+    try {
+      const data = await apiFetch("/api/agent-chat/feed");
+      feedItems = data.items || [];
+      renderRoomsAndFeed();
+    } catch (err) {
+      if (err.message !== "Unauthorized") {
+        $("room-status").textContent = "동기화 중 오류가 발생했어요";
+      }
+    }
+  }
+
+  function selectRoom(id) {
+    activeRoomId = id;
+    forceScroll = true;
+    sessionStorage.setItem(ACTIVE_ROOM_KEY, id);
+    closeRoomsDrawer();
+    renderRoomsAndFeed();
+  }
+
+  function startNewMeeting() {
+    activeRoomId = NEW_ROOM;
+    sessionStorage.setItem(ACTIVE_ROOM_KEY, NEW_ROOM);
+    closeRoomsDrawer();
+    renderRoomsAndFeed();
+    const input = $("room-input");
+    if (input) input.focus();
+  }
+
+  function openRoomsDrawer() {
+    $("rooms-panel").classList.add("open");
+    $("rooms-scrim").hidden = false;
+    $("rooms-toggle-btn").setAttribute("aria-expanded", "true");
+  }
+
+  function closeRoomsDrawer() {
+    $("rooms-panel").classList.remove("open");
+    $("rooms-scrim").hidden = true;
+    $("rooms-toggle-btn").setAttribute("aria-expanded", "false");
   }
 
   function syncModeUI() {
@@ -403,7 +708,7 @@
       ticks += 1;
       loadRoomFeed();
       loadDirectReplies();
-      if (ticks >= 15) {
+      if (ticks >= 45) {
         clearInterval(quickTimer);
         quickTimer = null;
       }
@@ -415,6 +720,7 @@
     $("dashboard").hidden = false;
     $("user-email").textContent = user?.email || "";
     syncModeUI();
+    renderRoomsAndFeed();
     loadDirectReplies();
     loadRoomFeed();
     startPolling();
@@ -534,23 +840,41 @@
       meeting_turns: isMeeting ? meetingTurns : 1
     };
     if (isMeeting) body.participants = selectedParticipants.slice();
-    await apiFetch("/api/muse-chat/send", {
-      method: "POST",
-      body: JSON.stringify(body)
-    });
+
+    let created = null;
+    try {
+      const data = await apiFetch("/api/muse-chat/send", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+      created = data?.item || null;
+    } catch (err) {
+      if (err.message !== "Unauthorized") {
+        $("room-status").textContent = "전송하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+      }
+      return;
+    }
+
     input.value = "";
+    // 새로 생긴 회의방으로 바로 이동한다. (meeting_id가 없는 1회 질문은 단건 방으로)
+    if (created && created.meeting_id) {
+      activeRoomId = created.meeting_id;
+    } else if (created && created.id) {
+      activeRoomId = LEGACY_ROOM;
+    }
+    sessionStorage.setItem(ACTIVE_ROOM_KEY, activeRoomId);
+    forceScroll = true;
     await loadRoomFeed();
     if (isMeeting) quickPoll();
   });
 
-  $("room-clear-btn").addEventListener("click", async () => {
-    const data = await apiFetch("/api/agent-chat/feed");
+  $("room-clear-btn").addEventListener("click", () => {
+    const room = roomById(activeRoomId);
+    if (!room) return;
     lastHiddenSnapshot = new Set(hiddenFeedIds);
-    for (const it of data.items || []) {
-      hiddenFeedIds.add(it.id);
-    }
+    for (const it of room.items) hiddenFeedIds.add(it.id);
     $("room-restore-btn").hidden = false;
-    renderChatFeed(data.items || []);
+    renderRoomsAndFeed();
   });
 
   $("room-restore-btn").addEventListener("click", async () => {
@@ -558,6 +882,19 @@
     lastHiddenSnapshot = null;
     $("room-restore-btn").hidden = true;
     await loadRoomFeed();
+  });
+
+  // 회의방 목록 (모바일 드로어 · 데스크톱 사이드바)
+  $("rooms-toggle-btn").addEventListener("click", () => {
+    if ($("rooms-panel").classList.contains("open")) closeRoomsDrawer();
+    else openRoomsDrawer();
+  });
+  $("rooms-close-btn").addEventListener("click", closeRoomsDrawer);
+  $("rooms-scrim").addEventListener("click", closeRoomsDrawer);
+  $("new-meeting-btn").addEventListener("click", startNewMeeting);
+  $("new-meeting-btn-mobile").addEventListener("click", startNewMeeting);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeRoomsDrawer();
   });
 
   $("logout-btn").addEventListener("click", () => {

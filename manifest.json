@@ -1,0 +1,32 @@
+{
+  "name": "AI 비서실",
+  "short_name": "AI 비서실",
+  "description": "웹 대시보드 · 메타 뮤즈 · 피클AI가 함께 일하는 전용 공간",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF8FA",
+  "theme_color": "#FFD6E4",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
