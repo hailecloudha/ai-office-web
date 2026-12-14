@@ -188,6 +188,12 @@
     const mine = state.items.filter((it) => it.meeting_id === meetingId);
     if (!mine.length) return null;
     const last = mine[mine.length - 1];
+    if (last.status === "pending") {
+      last.status = "done";
+      last.reply = `${last.turn_index}턴 답변이 방금 도착했습니다. 이 내용은 아래에 한 번 더 붙습니다.`;
+      last.replied_at = new Date().toISOString();
+      return last.id;
+    }
     const turn = Number(last.turn_index || 1) + 1;
     if (turn > Number(last.max_turns || 1)) return null;
     last.status = "done";
