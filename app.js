@@ -60,6 +60,7 @@
   let currentRooms = [];
   let activeRoomId = NEW_ROOM;
   let roomPickedOnce = false;
+  let feedLoaded = false;
   let forceScroll = true;
 
   const $ = (id) => document.getElementById(id);
@@ -513,7 +514,7 @@
       blank.className = "room-blank";
       const icon = document.createElement("div");
       icon.className = "room-blank-icon";
-      icon.textContent = "🆕";
+      icon.textContent = "✨";
       const title = document.createElement("p");
       title.className = "room-blank-title";
       title.textContent = "새 회의를 시작해요";
@@ -565,21 +566,26 @@
     currentRooms = buildRooms(feedItems);
 
     if (!roomPickedOnce) {
-      roomPickedOnce = true;
-      let saved = null;
-      try {
-        saved = sessionStorage.getItem(ACTIVE_ROOM_KEY);
-      } catch {
-        saved = null;
-      }
-      if (saved && currentRooms.some((r) => r.id === saved)) {
-        activeRoomId = saved;
-        forceScroll = true;
-      } else if (currentRooms.length) {
-        activeRoomId = currentRooms[0].id;
-        forceScroll = true;
-      } else {
+      if (!feedLoaded) {
+        // 첫 동기화 전에는 자리만 잡아 둔다. 방 선택은 피드가 온 뒤에 한 번만 한다.
         activeRoomId = NEW_ROOM;
+      } else {
+        roomPickedOnce = true;
+        let saved = null;
+        try {
+          saved = sessionStorage.getItem(ACTIVE_ROOM_KEY);
+        } catch {
+          saved = null;
+        }
+        if (saved && currentRooms.some((r) => r.id === saved)) {
+          activeRoomId = saved;
+          forceScroll = true;
+        } else if (currentRooms.length) {
+          activeRoomId = currentRooms[0].id;
+          forceScroll = true;
+        } else {
+          activeRoomId = NEW_ROOM;
+        }
       }
     } else if (activeRoomId !== NEW_ROOM && !roomById(activeRoomId)) {
       // 방이 사라졌어요 (릴레이 초기화·보관 한도 초과 등) → 가장 최근 방으로
@@ -598,6 +604,7 @@
     try {
       const data = await apiFetch("/api/agent-chat/feed");
       feedItems = data.items || [];
+      feedLoaded = true;
       renderRoomsAndFeed();
     } catch (err) {
       if (err.message !== "Unauthorized") {

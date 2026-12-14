@@ -1004,6 +1004,11 @@ textarea:focus {
     flex: 1;
   }
 
+  /* 제목은 위쪽 모바일 바에 이미 나오니 툴바에서는 숨긴다. */
+  .room-current-title {
+    display: none;
+  }
+
   .chat-feed {
     min-height: 240px;
   }
