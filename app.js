@@ -6,18 +6,47 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns";
+  const PARTICIPANTS_KEY = "ai_office_room_participants";
+
+  const SPEAKERS = {
+    "agent-room": { label: "메타 뮤즈", who: "muse", avatar: "M" },
+    "pickle": { label: "피클AI", who: "pickle", avatar: "ㅊ" },
+    "grok": { label: "그록봇", who: "grok", avatar: "G" },
+    "claude": { label: "클로드", who: "claude", avatar: "C" },
+    "gpt": { label: "ChatGPT Dots", who: "gpt", avatar: "D" },
+    "web": { label: "웹 대시보드", who: "muse", avatar: "M" }
+  };
+
+  // Participants the user can add to a meeting. The muse is always first (approval hinge).
+  const BOT_OPTIONS = ["pickle", "grok", "claude", "gpt"];
+  const BOT_SOURCES = ["grok", "claude", "gpt"];
 
   let directSource = "agent-room";
   let roomMode = sessionStorage.getItem(MODE_KEY) || "single";
-  let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || "4");
-  if (![4, 6, 8].includes(meetingTurns)) meetingTurns = 4;
+  let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || "6");
+  if (![4, 6, 8, 10].includes(meetingTurns)) meetingTurns = 6;
+
+  let selectedBots = loadParticipants();
 
   let hiddenFeedIds = new Set();
   let lastHiddenSnapshot = null;
   let directTimer = null;
   let roomTimer = null;
+  let quickTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function loadParticipants() {
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(PARTICIPANTS_KEY) || "null");
+    } catch {
+      saved = null;
+    }
+    if (!Array.isArray(saved)) return [...BOT_OPTIONS];
+    const picked = BOT_OPTIONS.filter((s) => saved.includes(s));
+    return picked.length ? picked : [...BOT_OPTIONS];
+  }
 
   function getToken() {
     return sessionStorage.getItem(TOKEN_KEY) || "";
@@ -70,8 +99,12 @@
     return (text || "").replace(/^\[자동 회의 \d+\/\d+\]\s*주제:\s*/u, "");
   }
 
+  function speaker(source) {
+    return SPEAKERS[source] || { label: "참가자", who: "muse", avatar: "?" };
+  }
+
   function speakerLabel(source) {
-    return source === "pickle" ? "피클AI" : "메타 뮤즈";
+    return speaker(source).label;
   }
 
   // --- Tab 1: 비서실 지시 ---
@@ -81,7 +114,7 @@
       const feedData = await apiFetch("/api/agent-chat/feed");
       const items = (feedData.items || []).filter((it) => !it.meeting_id);
       const unackedDoneIds = items
-        .filter((it) => it.status === "done" && !it.acked)
+        .filter((it) => (it.status === "done" || it.status === "failed") && !it.acked)
         .map((it) => it.id);
 
       renderDirectList(items.slice().reverse());
@@ -114,11 +147,11 @@
       const meta = document.createElement("div");
       meta.className = "direct-meta";
       const targetName = speakerLabel(it.source);
+      const stateClass = it.status === "done" ? "done" : it.status === "failed" ? "failed" : "pending";
+      const stateText = it.status === "done" ? "답변 완료" : it.status === "failed" ? "응답 실패" : "대기 중";
       meta.innerHTML = `
         <span>${targetName} · ${formatTime(it.created_at)}</span>
-        <span class="badge ${it.status === "done" ? "done" : "pending"}">
-          ${it.status === "done" ? "답변 완료" : "대기 중"}
-        </span>
+        <span class="badge ${stateClass}">${stateText}</span>
       `;
 
       const q = document.createElement("div");
@@ -130,9 +163,14 @@
 
       if (it.reply) {
         const a = document.createElement("div");
-        a.className = "direct-a";
+        a.className = `direct-a ${speaker(it.source).who}`;
         a.textContent = it.reply;
         card.appendChild(a);
+      } else if (it.error) {
+        const e = document.createElement("div");
+        e.className = "direct-err";
+        e.textContent = `⚠️ ${it.error}`;
+        card.appendChild(e);
       }
       wrap.appendChild(card);
     }
@@ -171,6 +209,7 @@
     const senderLine = document.createElement("div");
     senderLine.className = "sender-line";
     const nameSpan = document.createElement("span");
+    nameSpan.className = `sender-name ${who}`;
     nameSpan.textContent = senderName;
     senderLine.appendChild(nameSpan);
 
@@ -216,14 +255,14 @@
     for (const it of visible) {
       const isMeeting = Boolean(it.meeting_id);
       const turnBadge = isMeeting ? `회의 ${it.turn_index}/${it.max_turns}` : "";
+      const sp = speaker(it.source);
 
       if (isMeeting && it.turn_index >= 2) {
         const pillRow = document.createElement("div");
         pillRow.className = "relay-pill-row";
         const pill = document.createElement("span");
         pill.className = "relay-pill";
-        const target = speakerLabel(it.source);
-        pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${target}에게 전달 중`;
+        pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${sp.label}에게 전달 중`;
         pillRow.appendChild(pill);
         feedEl.appendChild(pillRow);
       } else {
@@ -241,17 +280,24 @@
       }
 
       if (it.status === "done" && it.reply) {
-        const isPickle = it.source === "pickle";
         feedEl.appendChild(
           createBubbleRow({
-            who: isPickle ? "pickle" : "muse",
-            avatarText: isPickle ? "ㅊ" : "M",
-            senderName: isPickle ? "피클AI" : "메타 뮤즈",
+            who: sp.who,
+            avatarText: sp.avatar,
+            senderName: sp.label,
             text: it.reply,
             timeText: formatTime(it.replied_at),
             turnBadge
           })
         );
+      } else if (it.status === "failed") {
+        const failRow = document.createElement("div");
+        failRow.className = "relay-pill-row";
+        const failPill = document.createElement("span");
+        failPill.className = "relay-pill failed";
+        failPill.textContent = `⚠️ ${sp.label} 응답 실패 · ${it.error || "사유 미상"}`;
+        failRow.appendChild(failPill);
+        feedEl.appendChild(failRow);
       }
     }
 
@@ -261,6 +307,7 @@
   function syncModeUI() {
     sessionStorage.setItem(MODE_KEY, roomMode);
     sessionStorage.setItem(TURNS_KEY, String(meetingTurns));
+    sessionStorage.setItem(PARTICIPANTS_KEY, JSON.stringify(selectedBots));
 
     document.querySelectorAll(".mode-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.mode === roomMode);
@@ -268,11 +315,21 @@
     document.querySelectorAll(".turn-pill").forEach((btn) => {
       btn.classList.toggle("active", Number(btn.dataset.turns) === meetingTurns);
     });
+    document.querySelectorAll("#participant-pills .pill").forEach((btn) => {
+      const src = btn.dataset.source;
+      btn.classList.toggle("active", src === "agent-room" ? true : selectedBots.includes(src));
+    });
 
     const isMeeting = roomMode === "meeting";
     $("turn-pills").hidden = !isMeeting;
+    $("participant-row").hidden = !isMeeting;
+
+    const names = ["메타 뮤즈", ...selectedBots.map((s) => speakerLabel(s))];
+    const autoNames = selectedBots.filter((s) => BOT_SOURCES.includes(s)).map((s) => speakerLabel(s));
     $("mode-helper").textContent = isMeeting
-      ? `메타 뮤즈 ↔ 피클AI가 ${meetingTurns}턴 동안 자동 회의를 진행해요.`
+      ? `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.${
+          autoNames.length ? ` ${autoNames.join("·")}는 서버가 직접 불러와요.` : ""
+        }`
       : "메타 뮤즈에게 1회 질문을 보냅니다.";
     $("room-input").placeholder = isMeeting
       ? `자동 회의 주제를 입력하세요 (${meetingTurns}턴 진행)...`
@@ -288,8 +345,25 @@
   function stopPolling() {
     if (directTimer) clearInterval(directTimer);
     if (roomTimer) clearInterval(roomTimer);
+    if (quickTimer) clearInterval(quickTimer);
     directTimer = null;
     roomTimer = null;
+    quickTimer = null;
+  }
+
+  // Bot turns land within seconds; poll quickly for a while right after sending.
+  function quickPoll() {
+    if (quickTimer) clearInterval(quickTimer);
+    let ticks = 0;
+    quickTimer = setInterval(() => {
+      ticks += 1;
+      loadRoomFeed();
+      loadDirectReplies();
+      if (ticks >= 15) {
+        clearInterval(quickTimer);
+        quickTimer = null;
+      }
+    }, 3000);
   }
 
   function showDashboard(user) {
@@ -369,6 +443,7 @@
     });
     input.value = "";
     await loadDirectReplies();
+    if (BOT_SOURCES.includes(directSource)) quickPoll();
   });
 
   $("direct-refresh-btn").addEventListener("click", loadDirectReplies);
@@ -387,22 +462,39 @@
     });
   });
 
+  document.querySelectorAll("#participant-pills .pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const src = btn.dataset.source;
+      if (src === "agent-room") return; // the muse is always first and always in the meeting
+      if (selectedBots.includes(src)) {
+        if (selectedBots.length === 1) return; // keep at least one participant
+        selectedBots = selectedBots.filter((s) => s !== src);
+      } else {
+        selectedBots = BOT_OPTIONS.filter((s) => s === src || selectedBots.includes(s));
+      }
+      syncModeUI();
+    });
+  });
+
   $("room-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = $("room-input");
     const message = input.value.trim();
     if (!message) return;
-    const turns = roomMode === "meeting" ? meetingTurns : 1;
+    const isMeeting = roomMode === "meeting";
+    const body = {
+      message,
+      source: "agent-room",
+      meeting_turns: isMeeting ? meetingTurns : 1
+    };
+    if (isMeeting) body.participants = selectedBots.slice();
     await apiFetch("/api/muse-chat/send", {
       method: "POST",
-      body: JSON.stringify({
-        message,
-        source: "agent-room",
-        meeting_turns: turns
-      })
+      body: JSON.stringify(body)
     });
     input.value = "";
     await loadRoomFeed();
+    if (isMeeting) quickPoll();
   });
 
   $("room-clear-btn").addEventListener("click", async () => {

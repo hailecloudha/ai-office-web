@@ -10,6 +10,12 @@
   --pickle-accent: #059669;
   --muse-bg: #ede9fe;
   --muse-accent: #6d28d9;
+  --grok-bg: #1f2937;
+  --grok-accent: #e5e7eb;
+  --claude-bg: #f6e7d8;
+  --claude-accent: #9a4f1f;
+  --gpt-bg: #dbeafe;
+  --gpt-accent: #1d4ed8;
   --primary: #111827;
 }
 
@@ -198,6 +204,19 @@ html, body {
 .target-pills {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
+}
+
+.participant-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill.fixed {
+  border-style: dashed;
+  cursor: default;
 }
 
 .pill,
@@ -344,6 +363,11 @@ textarea:focus {
   color: #166534;
 }
 
+.badge.failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 .badge.turn {
   background: #ede9fe;
   color: #5b21b6;
@@ -362,6 +386,32 @@ textarea:focus {
   border-radius: 6px;
   font-size: 14px;
   white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.direct-a.grok {
+  border-left-color: var(--grok-bg);
+}
+
+.direct-a.claude {
+  border-left-color: var(--claude-accent);
+}
+
+.direct-a.gpt {
+  border-left-color: var(--gpt-accent);
+}
+
+.direct-a.muse {
+  border-left-color: var(--muse-accent);
+}
+
+.direct-err {
+  background: #fef2f2;
+  border-left: 3px solid #dc2626;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #991b1b;
   word-break: break-word;
 }
 
@@ -431,6 +481,21 @@ textarea:focus {
   color: var(--muse-accent);
 }
 
+.avatar.grok {
+  background: var(--grok-bg);
+  color: #ffffff;
+}
+
+.avatar.claude {
+  background: var(--claude-bg);
+  color: var(--claude-accent);
+}
+
+.avatar.gpt {
+  background: var(--gpt-bg);
+  color: var(--gpt-accent);
+}
+
 .msg-col {
   display: flex;
   flex-direction: column;
@@ -475,6 +540,54 @@ textarea:focus {
   background: var(--muse-bg);
   color: #3b0764;
   border-bottom-left-radius: 4px;
+}
+
+.bubble.grok {
+  background: var(--grok-bg);
+  color: #f9fafb;
+  border-bottom-left-radius: 4px;
+}
+
+.bubble.claude {
+  background: var(--claude-bg);
+  color: #4a2408;
+  border-bottom-left-radius: 4px;
+}
+
+.bubble.gpt {
+  background: var(--gpt-bg);
+  color: #10275e;
+  border-bottom-left-radius: 4px;
+}
+
+.sender-name {
+  font-weight: 700;
+}
+
+.sender-name.muse {
+  color: var(--muse-accent);
+}
+
+.sender-name.pickle {
+  color: var(--pickle-accent);
+}
+
+.sender-name.grok {
+  color: #111827;
+}
+
+.sender-name.claude {
+  color: var(--claude-accent);
+}
+
+.sender-name.gpt {
+  color: var(--gpt-accent);
+}
+
+.relay-pill.failed {
+  color: #991b1b;
+  border-color: #fca5a5;
+  background: #fef2f2;
 }
 
 .relay-pill-row {

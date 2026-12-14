@@ -54,6 +54,9 @@
             <div class="target-pills" id="direct-targets">
               <button type="button" class="pill active" data-source="agent-room">🔮 메타 뮤즈</button>
               <button type="button" class="pill" data-source="pickle">🥒 피클AI</button>
+              <button type="button" class="pill" data-source="grok">🛰 그록봇</button>
+              <button type="button" class="pill" data-source="claude">📐 클로드</button>
+              <button type="button" class="pill" data-source="gpt">⚪ ChatGPT Dots</button>
             </div>
           </div>
           <textarea
@@ -96,9 +99,20 @@
               <button type="button" class="mode-btn" data-mode="meeting">🤝 자동 회의</button>
             </div>
             <div id="turn-pills" class="turn-pills" hidden>
-              <button type="button" class="turn-pill active" data-turns="4">4턴</button>
-              <button type="button" class="turn-pill" data-turns="6">6턴</button>
+              <button type="button" class="turn-pill" data-turns="4">4턴</button>
+              <button type="button" class="turn-pill active" data-turns="6">6턴</button>
               <button type="button" class="turn-pill" data-turns="8">8턴</button>
+              <button type="button" class="turn-pill" data-turns="10">10턴</button>
+            </div>
+          </div>
+          <div id="participant-row" class="participant-row" hidden>
+            <span class="field-label">회의 참가자</span>
+            <div class="target-pills" id="participant-pills">
+              <button type="button" class="pill active fixed" data-source="agent-room" title="회의 시작·마무리는 항상 메타 뮤즈예요">🔮 메타 뮤즈</button>
+              <button type="button" class="pill active" data-source="pickle">🥒 피클AI</button>
+              <button type="button" class="pill active" data-source="grok">🛰 그록봇</button>
+              <button type="button" class="pill active" data-source="claude">📐 클로드</button>
+              <button type="button" class="pill active" data-source="gpt">⚪ ChatGPT Dots</button>
             </div>
           </div>
           <p id="mode-helper" class="mode-helper">
