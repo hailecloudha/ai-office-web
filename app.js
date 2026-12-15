@@ -5,8 +5,8 @@
   const TOKEN_KEY = "ai_office_session_token";
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
-  const TURNS_KEY = "ai_office_room_turns";
-  const PARTICIPANTS_KEY = "ai_office_room_participants_v4";
+  const TURNS_KEY = "ai_office_room_turns_v2";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v5";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
   const HIDDEN_ROOMS_KEY = "ai_office_hidden_rooms_v1";
   const SUMMARY_OPEN_KEY = "ai_office_summary_open";
@@ -39,15 +39,14 @@
     "grok",
     "gpt"
   ];
-  // A new meeting opens on the free line-up: pickle -> gemini -> exaone. 마누스는 기본 꺼짐.
-  // 클로드는 키 미발급, 그록·Dots는 유료 충전, 뮤즈는 승인형이라 기본은 꺼 둔다.
-  const DEFAULT_PARTICIPANTS = ["pickle", "gemini", "exaone"];
+  // A new meeting opens with Meta Muse + free line-up: agent-room -> pickle -> gemini -> exaone.
+  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "gemini", "exaone"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
   let roomMode = sessionStorage.getItem(MODE_KEY) || "single";
-  let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || "6");
-  if (![4, 6, 8, 10].includes(meetingTurns)) meetingTurns = 6;
+  let meetingTurns = Number(sessionStorage.getItem(TURNS_KEY) || "10");
+  if (![4, 6, 8, 10].includes(meetingTurns)) meetingTurns = 10;
 
   let selectedParticipants = loadParticipants();
 
