@@ -8,6 +8,8 @@
   --me-text: #191919;
   --pickle-bg: #dcfce7;
   --pickle-accent: #059669;
+  --codex-bg: #e8eefc;
+  --codex-accent: #1f4e9c;
   --muse-bg: #ede9fe;
   --muse-accent: #6d28d9;
   --grok-bg: #1f2937;
@@ -418,6 +420,10 @@ textarea:focus {
   border-left-color: var(--muse-accent);
 }
 
+.direct-a.codex {
+  border-left-color: var(--codex-accent);
+}
+
 .direct-err {
   background: #fef2f2;
   border-left: 3px solid #dc2626;
@@ -492,6 +498,13 @@ textarea:focus {
 .avatar.muse {
   background: var(--muse-bg);
   color: var(--muse-accent);
+}
+
+.avatar.codex {
+  background: var(--codex-bg);
+  color: var(--codex-accent);
+  font-size: 12px;
+  letter-spacing: -0.5px;
 }
 
 .avatar.grok {
@@ -574,6 +587,12 @@ textarea:focus {
   border-bottom-left-radius: 4px;
 }
 
+.bubble.codex {
+  background: var(--codex-bg);
+  color: #14305e;
+  border-bottom-left-radius: 4px;
+}
+
 .bubble.grok {
   background: var(--grok-bg);
   color: #f9fafb;
@@ -620,6 +639,10 @@ textarea:focus {
 
 .sender-name.pickle {
   color: var(--pickle-accent);
+}
+
+.sender-name.codex {
+  color: var(--codex-accent);
 }
 
 .sender-name.grok {
@@ -1190,6 +1213,7 @@ textarea:focus {
 
 .summary-avatar.me { background: var(--me-bg); color: var(--me-text); }
 .summary-avatar.pickle { background: var(--pickle-bg); color: var(--pickle-accent); }
+.summary-avatar.codex { background: var(--codex-bg); color: var(--codex-accent); }
 .summary-avatar.muse { background: var(--muse-bg); color: var(--muse-accent); }
 .summary-avatar.gemini { background: var(--gemini-bg); color: var(--gemini-accent); }
 .summary-avatar.exaone { background: var(--exaone-bg); color: var(--exaone-accent); }
@@ -1201,6 +1225,7 @@ textarea:focus {
 .summary-name { font-weight: 800; white-space: nowrap; }
 .summary-name.muse { color: var(--muse-accent); }
 .summary-name.pickle { color: var(--pickle-accent); }
+.summary-name.codex { color: var(--codex-accent); }
 .summary-name.gemini { color: var(--gemini-accent); }
 .summary-name.exaone { color: var(--exaone-accent); }
 .summary-name.manus { color: var(--manus-accent); }

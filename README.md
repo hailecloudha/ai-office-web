@@ -6,14 +6,21 @@ Public static dashboard for AI 비서실 (GitHub Pages).
 
 Edit `config.js` with your public `GOOGLE_CLIENT_ID` and `RELAY_BASE_URL` (no secrets).
 
-## 회의 참가자 (v1.4.0)
+## 회의 참가자 (v1.5.0)
 
-참가자 순서: `agent-room`(🔮 메타 뮤즈) → `pickle`(🥒 피클AI) → `gemini`(♊ 제미나이) →
-`exaone`(🇰🇷 엑사원) → `manus`(🦾 마누스) → `claude`(📐 클로드) → `grok`(🛰 그록봇) →
-`gpt`(⚪ ChatGPT Dots)
+참가자 순서: `agent-room`(🔮 메타 뮤즈) → `pickle`(🥒 피클AI) → `codex`(💻 Codex) →
+`gemini`(♊ 제미나이) → `exaone`(🇰🇷 엑사원) → `manus`(🦾 마누스) → `claude`(📐 클로드) →
+`grok`(🛰 그록봇) → `gpt`(⚪ ChatGPT Dots)
 
 기본 체크: 피클AI · 제미나이 · 엑사원 (무료 라인업).
-기본 해제: 마누스(비동기라 느림), 클로드(키 미발급), 그록봇·ChatGPT Dots(유료 충전), 메타 뮤즈(승인형).
+기본 해제: Codex(PC의 Codex가 직접 확인해야 답함), 마누스(비동기라 느림), 클로드(키 미발급),
+그록봇·ChatGPT Dots(유료 충전), 메타 뮤즈(승인형).
+
+Codex는 서버가 부르지 않는 참가자다 — 회의에서 Codex 차례가 되면 서버는 `pending`으로
+두고, PC에서 도는 Codex가 `GET /api/muse-chat/pending?source=codex`로 받아
+`POST /api/muse-chat/reply`로 답한다. `비서실 지시` 탭에서 Codex를 골라 1회 지시를 보내도
+같은 방식으로 대기한다. 참가자가 스스로 방에 말을 걸면(`POST /api/muse-chat/say`) 묻는 말
+버블 없이 그 참가자의 발화 한 줄만 `📌 기타 · 단건` 방에 남는다.
 
 각 봇은 자기 색·아바타를 따로 써서 대화방에서 바로 구분된다 (`styles.css`의
 `--exaone-*` / `--manus-*` 변수와 `.bubble.exaone` / `.bubble.manus` 등).

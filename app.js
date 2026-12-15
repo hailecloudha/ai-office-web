@@ -18,6 +18,7 @@
   const SPEAKERS = {
     "agent-room": { label: "메타 뮤즈", who: "muse", avatar: "M" },
     "pickle": { label: "피클AI", who: "pickle", avatar: "ㅊ" },
+    "codex": { label: "Codex", who: "codex", avatar: "CX" },
     "gemini": { label: "제미나이", who: "gemini", avatar: "♊" },
     "exaone": { label: "엑사원", who: "exaone", avatar: "EX" },
     "manus": { label: "마누스", who: "manus", avatar: "MN" },
@@ -32,6 +33,7 @@
   const PARTICIPANT_ORDER = [
     "agent-room",
     "pickle",
+    "codex",
     "gemini",
     "exaone",
     "manus",
@@ -210,7 +212,9 @@
         .filter((it) => (it.status === "done" || it.status === "failed") && !it.acked)
         .map((it) => it.id);
 
-      renderDirectList(items.slice().reverse());
+      renderDirectList(
+        items.filter((it) => it.message && it.message.trim()).slice().reverse()
+      );
 
       if (unackedDoneIds.length > 0) {
         await apiFetch("/api/muse-chat/ack", {
@@ -795,6 +799,7 @@
     const turnBadge = isMeeting ? `회의 ${it.turn_index}/${it.max_turns}` : "";
     const sp = speaker(it.source);
 
+    const hasPrompt = Boolean(it.message && it.message.trim());
     if (isMeeting && Number(it.turn_index) >= 2) {
       const pillRow = document.createElement("div");
       pillRow.className = "relay-pill-row";
@@ -803,6 +808,9 @@
       pill.textContent = `🤝 회의 ${it.turn_index}/${it.max_turns} · ${sp.label}에게 전달 중`;
       pillRow.appendChild(pill);
       feedEl.appendChild(pillRow);
+    } else if (!isMeeting && !hasPrompt) {
+      // 참가자가 스스로 방에 남긴 말(/api/muse-chat/say): 묻는 말 없이 발화만 보여요.
+      // (아래 발화 버블이 그대로 그려집니다)
     } else {
       const text = isMeeting ? stripFirstTurnPrefix(it.message) : it.message;
       feedEl.appendChild(
@@ -1036,16 +1044,18 @@
       .map((s) => speakerLabel(s));
     const hasMuse = selectedParticipants.includes("agent-room");
     const hasPickle = selectedParticipants.includes("pickle");
+    const hasCodex = selectedParticipants.includes("codex");
 
     let helper = `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.`;
-    if (!hasMuse && !hasPickle) {
+    // 뮤즈·피클AI·Codex는 서버가 부르지 않고 각자 확인해서 답하는 참가자예요.
+    const waiting = [];
+    if (hasMuse) waiting.push("메타 뮤즈");
+    if (hasPickle) waiting.push("피클AI(5분마다 확인)");
+    if (hasCodex) waiting.push("Codex(직접 확인)");
+    if (!waiting.length) {
       helper += " 서버가 끝까지 알아서 돌려요.";
-    } else if (!hasMuse) {
-      helper += " 메타 뮤즈 없이 전자동으로 돌아가고, 피클AI 차례만 피클이 5분마다 확인해서 답해요.";
-    } else if (hasPickle) {
-      helper += " 뮤즈·피클AI 차례만 답을 기다려요.";
     } else {
-      helper += " 뮤즈 차례만 답을 기다려요.";
+      helper += ` ${waiting.join("·")} 차례만 답을 기다려요.`;
     }
     if (botNames.length) {
       const lastBot = botNames[botNames.length - 1];
