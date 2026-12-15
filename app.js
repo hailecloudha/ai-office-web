@@ -6,7 +6,7 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns_v2";
-  const PARTICIPANTS_KEY = "ai_office_room_participants_v6";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v7";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
   const HIDDEN_ROOMS_KEY = "ai_office_hidden_rooms_v1";
   const SUMMARY_OPEN_KEY = "ai_office_summary_open";
@@ -19,6 +19,7 @@
     "agent-room": { label: "메타 뮤즈", who: "muse", avatar: "M" },
     "pickle": { label: "피클AI", who: "pickle", avatar: "ㅊ" },
     "codex": { label: "Codex", who: "codex", avatar: "CX" },
+    "claude-code": { label: "Claude Code", who: "claude-code", avatar: "CC" },
     "gemini": { label: "제미나이", who: "gemini", avatar: "♊" },
     "exaone": { label: "엑사원", who: "exaone", avatar: "EX" },
     "manus": { label: "마누스", who: "manus", avatar: "MN" },
@@ -34,6 +35,7 @@
     "agent-room",
     "pickle",
     "codex",
+    "claude-code",
     "gemini",
     "exaone",
     "manus",
@@ -41,8 +43,8 @@
     "grok",
     "gpt"
   ];
-  // A new meeting opens with Meta Muse + Pickle + Codex + Gemini (Exaone off by default).
-  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "gemini"];
+  // A new meeting opens with Meta Muse + Pickle + Codex + Claude Code + Gemini (the rest off).
+  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "claude-code", "gemini"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
@@ -1045,13 +1047,15 @@
     const hasMuse = selectedParticipants.includes("agent-room");
     const hasPickle = selectedParticipants.includes("pickle");
     const hasCodex = selectedParticipants.includes("codex");
+    const hasClaudeCode = selectedParticipants.includes("claude-code");
 
     let helper = `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.`;
-    // 뮤즈·피클AI·Codex는 서버가 부르지 않고 각자 확인해서 답하는 참가자예요.
+    // 뮤즈·피클AI·Codex·Claude Code는 서버가 부르지 않고 각자 확인해서 답하는 참가자예요.
     const waiting = [];
     if (hasMuse) waiting.push("메타 뮤즈");
     if (hasPickle) waiting.push("피클AI(5분마다 확인)");
     if (hasCodex) waiting.push("Codex(직접 확인)");
+    if (hasClaudeCode) waiting.push("Claude Code(직접 확인)");
     if (!waiting.length) {
       helper += " 서버가 끝까지 알아서 돌려요.";
     } else {
