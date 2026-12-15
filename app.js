@@ -6,7 +6,7 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns_v2";
-  const PARTICIPANTS_KEY = "ai_office_room_participants_v5";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v6";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
   const HIDDEN_ROOMS_KEY = "ai_office_hidden_rooms_v1";
   const SUMMARY_OPEN_KEY = "ai_office_summary_open";
@@ -41,8 +41,8 @@
     "grok",
     "gpt"
   ];
-  // A new meeting opens with Meta Muse + free line-up: agent-room -> pickle -> gemini -> exaone.
-  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "gemini", "exaone"];
+  // A new meeting opens with Meta Muse + Pickle + Codex + Gemini (Exaone off by default).
+  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "gemini"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
