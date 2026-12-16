@@ -289,13 +289,20 @@
       }
       let room = meetings.get(it.meeting_id);
       if (!room) {
-        room = { id: it.meeting_id, items: [], topic: "", maxTurns: 1 };
+        room = { id: it.meeting_id, items: [], topic: "", maxTurns: 1, participants: [] };
         meetings.set(it.meeting_id, room);
       }
       room.items.push(it);
       if (!room.topic && it.topic) room.topic = String(it.topic);
       const maxT = Number(it.max_turns || 1);
       if (maxT > room.maxTurns) room.maxTurns = maxT;
+      // 회의를 만든 쪽이 정한 실제 참가자 순서(relay feed의 participants)
+      if (Array.isArray(it.participants)) {
+        for (const p of it.participants) {
+          const key = typeof p === "string" ? p.trim() : "";
+          if (key && !room.participants.includes(key)) room.participants.push(key);
+        }
+      }
     }
 
     const rooms = [];
@@ -313,6 +320,7 @@
         kind: "meeting",
         title: meetingTitle(room),
         items: room.items,
+        participants: room.participants,
         info: `${lastTurn}/${room.maxTurns}턴`,
         maxTurns: room.maxTurns,
         status,
@@ -361,6 +369,30 @@
 
   function roomById(id) {
     return currentRooms.find((r) => r.id === id) || null;
+  }
+
+  // 지금 이 회의방에 실제로 참여 중인 AI 목록.
+  // 릴레이 피드의 participants(회의를 만들 때 정한 순서)를 먼저 쓰고,
+  // 그 값이 없는 옛 회의는 메시지 발신자에서 모아 대신한다.
+  function roomParticipants(room) {
+    if (!room || room.kind !== "meeting") return [];
+    const out = [];
+    const push = (src) => {
+      const key = typeof src === "string" ? src.trim() : "";
+      if (key && !out.includes(key)) out.push(key);
+    };
+    (Array.isArray(room.participants) ? room.participants : []).forEach(push);
+    if (!out.length) {
+      for (const it of room.items) {
+        push(it.source);
+        push(it.prev_speaker);
+      }
+    }
+    return out;
+  }
+
+  function participantLabel(source) {
+    return SPEAKERS[source] ? SPEAKERS[source].label : String(source);
   }
 
   // --- 회의 요약(핵심 결론 + AI별 담당 업무) ---
@@ -543,6 +575,31 @@
 
     head.appendChild(title);
     head.appendChild(state);
+
+    // 이 방에 실제로 들어와 있는 AI — 배지 바로 옆에 작게 붙인다.
+    const participants = roomParticipants(room);
+    if (participants.length) {
+      const names = participants.map(participantLabel);
+      const people = document.createElement("span");
+      people.className = "summary-participants";
+      people.title = `회의 참여자: ${names.join(", ")}`;
+
+      const pLabel = document.createElement("span");
+      pLabel.className = "summary-participants-label";
+      pLabel.textContent = "참여:";
+      people.appendChild(pLabel);
+      people.appendChild(document.createTextNode(" "));
+
+      participants.forEach((src, index) => {
+        if (index) people.appendChild(document.createTextNode(" · "));
+        const name = document.createElement("span");
+        name.className = `summary-name ${speaker(src).who}`;
+        name.textContent = names[index];
+        people.appendChild(name);
+      });
+      head.appendChild(people);
+    }
+
     head.appendChild(toggle);
     box.appendChild(head);
 

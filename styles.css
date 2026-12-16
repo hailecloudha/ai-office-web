@@ -1156,13 +1156,39 @@ textarea:focus {
 .summary-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .summary-title {
   font-size: 13px;
   font-weight: 800;
   color: #a8456d;
+  white-space: nowrap;
+}
+
+/* 회의 요약 헤더의 참여자 칩 (진행 중 2/4 바로 오른쪽) */
+.summary-participants {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fff7fa;
+  border: 1px solid #fbe3eb;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #6b7280;
+  word-break: keep-all;
+}
+
+.summary-participants-label {
+  font-weight: 800;
+  color: #9ca3af;
 }
 
 .summary-toggle {
