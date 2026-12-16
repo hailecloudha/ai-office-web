@@ -20,6 +20,7 @@
     "pickle": { label: "피클AI", who: "pickle", avatar: "ㅊ" },
     "codex": { label: "Codex", who: "codex", avatar: "CX" },
     "claude-code": { label: "Claude Code", who: "claude-code", avatar: "CC" },
+    "naver-bird": { label: "네이버 버드", who: "naver-bird", avatar: "🐦" },
     "gemini": { label: "제미나이", who: "gemini", avatar: "♊" },
     "exaone": { label: "엑사원", who: "exaone", avatar: "EX" },
     "manus": { label: "마누스", who: "manus", avatar: "MN" },
@@ -36,6 +37,7 @@
     "pickle",
     "codex",
     "claude-code",
+    "naver-bird",
     "gemini",
     "exaone",
     "manus",
@@ -44,6 +46,7 @@
     "gpt"
   ];
   // A new meeting opens with Meta Muse + Pickle + Codex + Claude Code (the rest off).
+  // 네이버 버드도 기본은 꺼 둔다 — 불러야 참가하는 참가자라서 기본 OFF다.
   const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "claude-code"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
@@ -1105,14 +1108,16 @@
     const hasPickle = selectedParticipants.includes("pickle");
     const hasCodex = selectedParticipants.includes("codex");
     const hasClaudeCode = selectedParticipants.includes("claude-code");
+    const hasNaverBird = selectedParticipants.includes("naver-bird");
 
     let helper = `${names.join(" → ")} 순서로 ${meetingTurns}턴 자동 회의를 진행해요.`;
-    // 뮤즈·피클AI·Codex·Claude Code는 서버가 부르지 않고 각자 확인해서 답하는 참가자예요.
+    // 뮤즈·피클AI·Codex·Claude Code·네이버 버드는 서버가 부르지 않고 각자 확인해서 답하는 참가자예요.
     const waiting = [];
     if (hasMuse) waiting.push("메타 뮤즈");
     if (hasPickle) waiting.push("피클AI(5분마다 확인)");
     if (hasCodex) waiting.push("Codex(직접 확인)");
     if (hasClaudeCode) waiting.push("Claude Code(직접 확인)");
+    if (hasNaverBird) waiting.push("네이버 버드(직접 확인)");
     if (!waiting.length) {
       helper += " 서버가 끝까지 알아서 돌려요.";
     } else {

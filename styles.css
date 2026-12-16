@@ -12,6 +12,8 @@
   --codex-accent: #1f4e9c;
   --claudecode-bg: #ffdcc2;
   --claudecode-accent: #a63f00;
+  --naverbird-bg: #d2f8e5;
+  --naverbird-accent: #038a4a;
   --muse-bg: #ede9fe;
   --muse-accent: #6d28d9;
   --grok-bg: #1f2937;
@@ -430,6 +432,10 @@ textarea:focus {
   border-left-color: var(--claudecode-accent);
 }
 
+.direct-a.naver-bird {
+  border-left-color: var(--naverbird-accent);
+}
+
 .direct-err {
   background: #fef2f2;
   border-left: 3px solid #dc2626;
@@ -518,6 +524,12 @@ textarea:focus {
   color: var(--claudecode-accent);
   font-size: 12px;
   letter-spacing: -0.5px;
+}
+
+.avatar.naver-bird {
+  background: var(--naverbird-bg);
+  color: var(--naverbird-accent);
+  font-size: 14px;
 }
 
 .avatar.grok {
@@ -612,6 +624,12 @@ textarea:focus {
   border-bottom-left-radius: 4px;
 }
 
+.bubble.naver-bird {
+  background: var(--naverbird-bg);
+  color: #014a2b;
+  border-bottom-left-radius: 4px;
+}
+
 .bubble.grok {
   background: var(--grok-bg);
   color: #f9fafb;
@@ -666,6 +684,10 @@ textarea:focus {
 
 .sender-name.claude-code {
   color: var(--claudecode-accent);
+}
+
+.sender-name.naver-bird {
+  color: var(--naverbird-accent);
 }
 
 .sender-name.grok {
@@ -1260,6 +1282,7 @@ textarea:focus {
 .summary-avatar.pickle { background: var(--pickle-bg); color: var(--pickle-accent); }
 .summary-avatar.codex { background: var(--codex-bg); color: var(--codex-accent); }
 .summary-avatar.claude-code { background: var(--claudecode-bg); color: var(--claudecode-accent); }
+.summary-avatar.naver-bird { background: var(--naverbird-bg); color: var(--naverbird-accent); }
 .summary-avatar.muse { background: var(--muse-bg); color: var(--muse-accent); }
 .summary-avatar.gemini { background: var(--gemini-bg); color: var(--gemini-accent); }
 .summary-avatar.exaone { background: var(--exaone-bg); color: var(--exaone-accent); }
@@ -1273,6 +1296,7 @@ textarea:focus {
 .summary-name.pickle { color: var(--pickle-accent); }
 .summary-name.codex { color: var(--codex-accent); }
 .summary-name.claude-code { color: var(--claudecode-accent); }
+.summary-name.naver-bird { color: var(--naverbird-accent); }
 .summary-name.gemini { color: var(--gemini-accent); }
 .summary-name.exaone { color: var(--exaone-accent); }
 .summary-name.manus { color: var(--manus-accent); }
