@@ -42,7 +42,7 @@ const FEED = {
     {
       id: "msg_d2a",
       meeting_id: "mtg_demo2",
-      topic: "4인 회의 참여자 표시 확인",
+      topic: "6인 회의 참여자 표시 확인",
       message: "[자동 회의 1/4] 주제: 4인 회의 참여자 표시 확인\n\n본문",
       source: "agent-room",
       status: "done",
@@ -52,12 +52,12 @@ const FEED = {
       turn_index: 1,
       max_turns: 4,
       turns_left: 3,
-      participants: ["agent-room", "pickle", "codex", "claude-code"]
+      participants: ["agent-room", "codex", "claude-code", "gemini", "exaone", "grok"]
     },
     {
       id: "msg_d2b",
       meeting_id: "mtg_demo2",
-      topic: "4인 회의 참여자 표시 확인",
+      topic: "6인 회의 참여자 표시 확인",
       message: "[자동 회의 2/4] 주제: 4인 회의 참여자 표시 확인\n\n본문",
       source: "pickle",
       status: "done",
@@ -67,7 +67,7 @@ const FEED = {
       turn_index: 2,
       max_turns: 4,
       turns_left: 2,
-      participants: ["agent-room", "pickle", "codex", "claude-code"],
+      participants: ["agent-room", "codex", "claude-code", "gemini", "exaone", "grok"],
       prev_speaker: "agent-room",
       prev_reply: longReply
     },
