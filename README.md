@@ -6,18 +6,19 @@ Public static dashboard for AI 비서실 (GitHub Pages).
 
 Edit `config.js` with your public `GOOGLE_CLIENT_ID` and `RELAY_BASE_URL` (no secrets).
 
-## 회의 참가자 (v1.7.0)
+## 회의 참가자 (v1.8.0)
 
 참가자 순서: `agent-room`(🔮 메타 뮤즈) → `pickle`(🥒 피클AI) → `codex`(💻 Codex) →
 `claude-code`(⌨️ Claude Code) → `naver-bird`(🐦 네이버 버드) → `gemini`(♊ 제미나이) →
 `exaone`(🇰🇷 엑사원) → `manus`(🦾 마누스) → `claude`(📐 클로드) → `grok`(🛰 그록봇) →
 `gpt`(⚪ ChatGPT Dots)
 
-기본 체크: 메타 뮤즈 · 피클AI · Codex · **Claude Code**.
-기본 해제: **네이버 버드**, 제미나이·엑사원·마누스, 클로드 API 봇(키 미발급), 그록봇·ChatGPT Dots(유료 충전).
-`DEFAULT_PARTICIPANTS`(`app.js`)는 `["agent-room", "pickle", "codex", "claude-code"]` 그대로이고
-네이버 버드는 거기 넣지 않는다 — 알약을 직접 눌러야 들어오는 **기본 OFF** 참가자다.
-`PARTICIPANTS_KEY`는 `ai_office_room_participants_v8`.
+기본 체크: 메타 뮤즈 · 피클AI · Codex · **Claude Code** · **네이버 버드**.
+기본 해제: 제미나이·엑사원·마누스, 클로드 API 봇(키 미발급), 그록봇·ChatGPT Dots(유료 충전).
+`DEFAULT_PARTICIPANTS`(`app.js`)는 `["agent-room", "pickle", "codex", "claude-code", "naver-bird"]`이고,
+`index.html`의 `#participant-pills` 알약 초기 상태도 이와 같다(5명 `active`).
+기본값을 바꾼 뒤에는 `PARTICIPANTS_KEY` 버전을 올려 그 브라우저에 남은 옛 선택이 이기지 않게 한다.
+`PARTICIPANTS_KEY`는 `ai_office_room_participants_v9` (v8 → v9, 네이버 버드 기본 ON 반영).
 
 Codex·Claude Code·네이버 버드는 서버가 부르지 않는 참가자다 — 회의에서 그 차례가 되면 서버는
 `pending`으로 두고, 각자 `GET /api/muse-chat/pending?source=codex` / `?source=claude-code` /

@@ -6,7 +6,7 @@
   const USER_KEY = "ai_office_session_user";
   const MODE_KEY = "ai_office_room_mode";
   const TURNS_KEY = "ai_office_room_turns_v2";
-  const PARTICIPANTS_KEY = "ai_office_room_participants_v8";
+  const PARTICIPANTS_KEY = "ai_office_room_participants_v9";
   const ACTIVE_ROOM_KEY = "ai_office_active_room";
   const HIDDEN_ROOMS_KEY = "ai_office_hidden_rooms_v1";
   const SUMMARY_OPEN_KEY = "ai_office_summary_open";
@@ -45,9 +45,8 @@
     "grok",
     "gpt"
   ];
-  // A new meeting opens with Meta Muse + Pickle + Codex + Claude Code (the rest off).
-  // 네이버 버드도 기본은 꺼 둔다 — 불러야 참가하는 참가자라서 기본 OFF다.
-  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "claude-code"];
+  // A new meeting opens with Meta Muse + Pickle + Codex + Claude Code + Naver Bird (the rest off).
+  const DEFAULT_PARTICIPANTS = ["agent-room", "pickle", "codex", "claude-code", "naver-bird"];
   const BOT_SOURCES = ["gemini", "exaone", "manus", "claude", "grok", "gpt"];
 
   let directSource = "agent-room";
