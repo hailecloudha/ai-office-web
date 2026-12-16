@@ -1169,11 +1169,7 @@ textarea:focus {
 
 /* 회의 요약 헤더의 참여자 칩 (진행 중 2/4 바로 오른쪽) */
 .summary-participants {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1px 0;
-  min-width: 0;
+  display: inline-block;
   max-width: 100%;
   padding: 2px 9px;
   border-radius: 999px;
