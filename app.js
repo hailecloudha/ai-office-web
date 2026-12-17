@@ -874,11 +874,23 @@
       // (아래 발화 버블이 그대로 그려집니다)
     } else {
       const text = isMeeting ? stripFirstTurnPrefix(it.message) : it.message;
+      let initiatorLabel = "나";
+      if (it.initiated_by && String(it.initiated_by).trim()) {
+        const rawInit = String(it.initiated_by).trim();
+        const initSp = speaker(rawInit);
+        const display =
+          rawInit === "pickle"
+            ? "피클"
+            : initSp && initSp.label !== rawInit
+            ? initSp.label
+            : rawInit;
+        initiatorLabel = `나(${display})`;
+      }
       feedEl.appendChild(
         createBubbleRow({
           who: "me",
           avatarText: "나",
-          senderName: "나",
+          senderName: initiatorLabel,
           text,
           timeText: formatTime(it.created_at),
           turnBadge
